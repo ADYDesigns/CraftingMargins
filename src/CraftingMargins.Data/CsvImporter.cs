@@ -228,14 +228,22 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
         var namesById = listings.Where(l => !string.IsNullOrEmpty(l.ListingId)).GroupBy(l => l.ListingId!).ToDictionary(g => g.Key, g => g.First());
         var namesByTitle = listings.GroupBy(l => ListingKey.ForTitle(l.Title)).ToDictionary(g => g.Key, g => g.First());
         string[] alwaysKnown = [.. ignored, .. settings.KeptVariationNames];
+        // Options get renamed ("Color" is now "Shade color") and past orders keep the old name.  It is
+        // a real option, not part of the value before it, if a stored sale of the listing has it (the
+        // Etsy API gives each option separately) or several orders of the listing in this file do; what
+        // a buyer types is rarely followed by the same word and a colon twice.
+        var older = new HashSet<(string ListingId, string Name)>();
+        foreach (var i in db.LoadItems())
+            foreach (var p in Variations.Parse(i.Variations)) older.Add((i.ListingId, p.Key));
+        var olderNames = older.ToLookup(x => x.ListingId, x => x.Name);
         IReadOnlyCollection<string> KnownNames(string listingId, string itemName)
         {
             var l = namesById.GetValueOrDefault(listingId) ?? namesByTitle.GetValueOrDefault(ListingKey.ForTitle(itemName));
-            return l is null || l.Variations.Count == 0 ? [] : [.. l.Variations.Select(v => v.Name), .. alwaysKnown];
+            return l is null || l.Variations.Count == 0 ? [] : [.. l.Variations.Select(v => v.Name), .. alwaysKnown, .. olderNames[listingId]];
         }
-        string ReadVariations()
+        string ReadVariations(string raw, string listingId, string itemName)
         {
-            var pairs = Variations.Parse(Get(csv, "Variations"), KnownNames(Get(csv, "Listing ID"), Get(csv, "Item Name")));
+            var pairs = Variations.Parse(raw, KnownNames(listingId, itemName));
             return Variations.Format(pairs.Where(p => !ignored.Contains(p.Key, StringComparer.OrdinalIgnoreCase)));
         }
 
@@ -256,12 +264,17 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
                 OrderShipping = Money.Parse(Get(csv, "Order Shipping")),
                 ItemTotal = Money.Parse(Get(csv, "Item Total")),
                 Currency = Get(csv, "Currency") is { Length: > 0 } cur ? cur : "USD",
-                Variations = ReadVariations(),
+                Variations = Get(csv, "Variations"),     // as written; read below, once every row is known
                 Sku = Get(csv, "SKU"),
                 CouponCode = Get(csv, "Coupon Code"),
                 // Deliberately not read: Buyer, Ship Name, Ship Address1/2, Ship City/State/Zipcode/Country.
             });
         }
+        foreach (var g in items.SelectMany(i => Variations.Parse(i.Variations).Select(p => (i.ListingId, Name: p.Key, i.OrderId)))
+                     .GroupBy(x => (x.ListingId, Name: x.Name.ToLowerInvariant())).Where(g => g.Select(x => x.OrderId).Distinct().Count() >= 2))
+            older.Add((g.Key.ListingId, g.First().Name));
+        olderNames = older.ToLookup(x => x.ListingId, x => x.Name);
+        foreach (var i in items) i.Variations = ReadVariations(i.Variations, i.ListingId, i.ItemName);
         db.UpsertItems(items);
         return new(name, CsvKind.OrderItems, items.Count, $"{items.Count} sold item lines added or updated", true);
     }
