@@ -85,6 +85,35 @@ public sealed class DataTests : IDisposable
             Assert.DoesNotContain(secret, bytes);
     }
 
+    private void ImportItems(params (string Id, string Variations)[] rows) =>
+        Assert.True(_importer.ImportFile(WriteCsv("EtsySoldOrderItems2026.csv",
+            "\"Sale Date\",\"Item Name\",Quantity,Price,\"Order ID\",\"Transaction ID\",\"Listing ID\",Variations\n" +
+            string.Concat(rows.Select(r => $"10/05/26,Lamp,1,16.00,{r.Id},{r.Id}1,900,\"{r.Variations}\"\n")))).Ok);
+
+    [Fact]
+    public void An_option_renamed_since_the_order_stays_an_option_of_its_own()
+    {
+        // The listing calls it "Shade color" now; past orders say "Color".
+        _db.ReplaceApiListings([new Listing { ListingId = "900", Title = "Lamp", State = "active", Variations = [new("Base", ["Oak"]), new("Shade color", ["Blue"])],
+            Offerings = [new(new() { ["Base"] = "Oak", ["Shade color"] = "Blue" }, 16m, 3, true)] }]);
+        ImportItems(("1", "Base:Oak (round),Color:Blue"), ("2", "Base:Oak (round),Color:Red"));
+        Assert.All(_db.LoadItems(), i => Assert.Contains(Variations.Parse(i.Variations), p => p is { Key: "Base", Value: "Oak (round)" }));
+
+        // Text a buyer typed that only looks like an option is still part of the value.
+        ImportItems(("3", "Base:Oak, time: 5pm"));
+        Assert.Equal("Oak, time: 5pm", Assert.Single(Variations.Parse(_db.LoadItems().Single(i => i.OrderId == "3").Variations)).Value);
+    }
+
+    [Fact]
+    public void A_renamed_option_seen_once_is_known_from_the_sale_the_sync_stored()
+    {
+        _db.ReplaceApiListings([new Listing { ListingId = "900", Title = "Lamp", State = "active", Variations = [new("Base", ["Oak"]), new("Shade color", ["Blue"])],
+            Offerings = [new(new() { ["Base"] = "Oak", ["Shade color"] = "Blue" }, 16m, 3, true)] }]);
+        _db.UpsertItems([new OrderItem { TransactionId = "11", OrderId = "1", ListingId = "900", SaleDate = new(2026, 10, 5), ItemName = "Lamp", Quantity = 1, Price = 16m, Variations = "Base:Oak,Color:Blue" }]);
+        ImportItems(("1", "Base:Oak,Color:Blue"));
+        Assert.Equal("Base:Oak,Color:Blue", Assert.Single(_db.LoadItems()).Variations);
+    }
+
     [Fact]
     public void Manual_extra_shipping_survives_reimport()
     {

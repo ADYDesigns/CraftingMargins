@@ -6,7 +6,7 @@ A free, open-source desktop app for Windows and macOS that shows Etsy sellers wh
 
 > The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.
 
-**Version 0.9.5.** [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+**Version 0.9.6.** [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## What it does
 

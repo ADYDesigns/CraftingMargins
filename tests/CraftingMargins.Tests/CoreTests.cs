@@ -92,7 +92,7 @@ public class VariationTests
     [Fact]
     public void Strips_personalization()
     {
-        var s = Variations.Strip("Color:White,Personalization:Bob Smith", ["Personalization"]);
+        var s = Variations.Strip("Color:White,Personalization:Bob Zedname", ["Personalization"]);
         Assert.Equal("Color:White", s);
     }
 

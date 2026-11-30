@@ -44,7 +44,7 @@ public sealed class CostWorkbookTests : IDisposable
         ]);
         // A past order used a size name the listing no longer has, and carried a buyer's personalization.
         _db.UpsertItems([new OrderItem { TransactionId = "t1", OrderId = "o1", ListingId = "800", SaleDate = Day.AddMonths(2), ItemName = "Pen cup", Quantity = 1, Price = 9m,
-            Variations = Variations.Format([new("Size", "Mini"), new("Name on cup", "Dana")]) }]);
+            Variations = Variations.Format([new("Size", "Mini"), new("Name on cup", "Zedname")]) }]);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class CostWorkbookTests : IDisposable
         Assert.Equal(("Pen cup", ""), (starter[1], starter[5]));
         Assert.Contains("Size: Short | Tall", starter[^1]);
         Assert.Contains("past orders also: Mini", starter[^1]);
-        Assert.DoesNotContain("Dana", string.Join("|", rules.SelectMany(r => r)));     // a buyer's personalization never appears
+        Assert.DoesNotContain("Zedname", string.Join("|", rules.SelectMany(r => r)));     // a buyer's personalization never appears
 
         var xml = ReadEntry(path, "xl/worksheets/sheet2.xml");            // Materials: the unit is a strict drop-down
         Assert.Contains("type=\"list\"", xml);

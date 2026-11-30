@@ -2,6 +2,12 @@
 
 What changed in each version, newest first. Versions before the first public release were early test builds.
 
+## 0.9.6 (November 30, 2026)
+
+A fix for anyone who imports Etsy's order files. Importing them could remove the cost from past sales.
+
+- **Renamed options in order files.** When an option had been renamed on Etsy since an order ("Color" to "Shade color", say), importing the Sold Order Items file joined the old option onto the one before it, so no cost rule matched those sales. The old name is now read as an option of its own.
+- **If it happened to you,** import your Sold Order Items file again with this version. Your cost rules were never changed and don't need editing. Sales that came only from the Etsy sync weren't affected.
 ## 0.9.5 (November 29, 2026)
 
 ### New
