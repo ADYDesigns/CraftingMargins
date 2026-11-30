@@ -1,0 +1,51 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CraftingMargins.App.ViewModels"
+        xmlns:core="using:CraftingMargins.Core"
+        xmlns:local="using:CraftingMargins.App"
+        xmlns:views="using:CraftingMargins.App.Views"
+        x:Class="CraftingMargins.App.Views.MainWindow"
+        Icon="/Assets/CraftingMargins.ico"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding Title}"
+        Width="1320" Height="860" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource PageBrush}">
+
+  <DockPanel>
+    <!-- ===== Footer: status + the attribution Etsy's API Terms require ===== -->
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="24,7">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Attribution}" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="90" Height="6" MinHeight="6" Margin="0,0,12,0" VerticalAlignment="Center"
+                     IsVisible="{Binding IsWorking}" AutomationProperties.Name="Working"/>
+        <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Status}"/>
+      </DockPanel>
+    </Border>
+
+    <!-- ===== The tabs, on the brand colour, with the attention button at the right (the template is in App.axaml) ===== -->
+    <TabControl Name="Tabs" Classes="main" SelectedIndex="{Binding SelectedTab}" Padding="16,4,16,0">
+      <TabControl.Tag>
+        <Button Name="AttentionButton" Classes="attention" VerticalAlignment="Center" IsVisible="{Binding Attention.NeedsAction}"
+                AutomationProperties.Name="{Binding Attention.HeaderText}" ToolTip.Tip="{Binding Attention.HeaderText, StringFormat='{}{0}: show the list (bottom of Home)'}">
+          <Panel>
+            <TextBlock Name="AttentionFull" Text="{Binding Attention.HeaderText}"/>
+            <TextBlock Name="AttentionCount" Text="{Binding Attention.HeaderCount}" IsVisible="False"/>
+          </Panel>
+        </Button>
+      </TabControl.Tag>
+
+      <!-- Each tab is its own file in Views (HomeView.axaml and so on), so no one file is too big to find things in. -->
+      <TabItem Header="Home"><views:HomeView Name="HomeTab"/></TabItem>
+      <TabItem Header="Monthly P&amp;L"><views:MonthlyPnlView/></TabItem>
+      <TabItem Header="Orders"><views:OrdersView/></TabItem>
+      <TabItem Header="Reports"><views:ReportsView/></TabItem>
+      <TabItem Header="Pricing"><views:PricingView/></TabItem>
+      <TabItem Header="Products &amp; Costs"><views:ProductsView/></TabItem>
+      <TabItem Header="Expenses"><views:ExpensesView/></TabItem>
+      <TabItem Header="Taxes"><views:TaxesView/></TabItem>
+      <TabItem Header="Settings"><views:SettingsView/></TabItem>
+      <TabItem Header="About"><views:AboutView/></TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>
