@@ -496,3 +496,7 @@ $RECYCLE.BIN/
 Crafting Margins materials.csv
 Crafting Margins parts.csv
 Crafting Margins cost rules.csv
+# ...and so is any spreadsheet, such as a filled-in cost workbook (tests build theirs in memory)
+*.xlsx
+*.xls
+*.xlsm

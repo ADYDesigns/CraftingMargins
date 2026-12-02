@@ -53,10 +53,10 @@
               <DataGridTextColumn Header="Listing" Binding="{Binding Title}" Width="250"/>
               <DataGridTextColumn Header="Options" Binding="{Binding OptionsText}" Width="250"/>
               <DataGridTextColumn Header="Price" Binding="{Binding Price, StringFormat=N2}" CellStyleClasses="num"/>
-              <DataGridTemplateColumn Header="Worst case" SortMemberPath="WorstCase">
+              <DataGridTemplateColumn CellStyleClasses="num" Header="Worst case" SortMemberPath="WorstCase">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:PriceRow">
-                    <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                Text="{Binding WorstCase, StringFormat=N2}" Foreground="{Binding BelowFloor, Converter={x:Static vm:Converters.RedIfTrue}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -122,10 +122,10 @@
                 <DataGridTextColumn Header="Options" Binding="{Binding OptionsText}" Width="230"/>
                 <DataGridTextColumn Header="Now" Binding="{Binding ListPrice, StringFormat=N2}" CellStyleClasses="num"/>
                 <DataGridTextColumn Header="Sale price" Binding="{Binding Price, StringFormat=N2}" CellStyleClasses="num"/>
-                <DataGridTemplateColumn Header="Worst case" SortMemberPath="WorstCase">
+                <DataGridTemplateColumn CellStyleClasses="num" Header="Worst case" SortMemberPath="WorstCase">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate x:DataType="core:PriceRow">
-                      <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                      <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                  Text="{Binding WorstCase, StringFormat=N2}" Foreground="{Binding BelowFloor, Converter={x:Static vm:Converters.RedIfTrue}}"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>

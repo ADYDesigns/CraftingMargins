@@ -205,6 +205,60 @@ public sealed class UiSmokeTests : IDisposable
     }, CancellationToken.None);
 
     [Fact]
+    public Task Every_table_has_its_cells_under_their_headings() => Session.Dispatch(() =>
+    {
+        var (window, vm) = OpenDemo();
+        var checkedGrids = 0;
+        void CheckShowing(string where)
+        {
+            Settle();
+            foreach (var grid in window.GetVisualDescendants().OfType<DataGrid>().Where(g => g.IsEffectivelyVisible))
+            {
+                var name = $"{where}, {Avalonia.Automation.AutomationProperties.GetName(grid)}";
+                double X(Visual v) => v.TranslatePoint(new Avalonia.Point(0, 0), grid)!.Value.X;
+                double Right(Visual v) => X(v) + v.Bounds.Width;
+                var headings = grid.GetVisualDescendants().OfType<DataGridColumnHeader>().Where(h => h.IsVisible && h.Bounds.Width > 0).OrderBy(X).ToList();
+                if (grid.GetVisualDescendants().OfType<DataGridRowGroupHeader>().Any()) continue;   // grouped (Taxes): an indent before the first column
+                if (grid.GetVisualDescendants().OfType<DataGridRow>().FirstOrDefault(r => r.IsVisible) is not { } row) continue;
+                var columns = grid.Columns.Where(c => c.IsVisible).OrderBy(c => c.DisplayIndex).ToList();
+                var cells = row.GetVisualDescendants().OfType<DataGridCell>().Where(c => c.IsVisible && c.Bounds.Width > 0).OrderBy(X).ToList();
+                // (a table narrower than its space ends with an empty filler, in the headings and the rows)
+                Assert.True(headings.Count == cells.Count && cells.Count - columns.Count is 0 or 1, $"{name}: {headings.Count} headings, {cells.Count} cells, {columns.Count} columns");
+                for (int i = 0; i < columns.Count; i++)
+                {
+                    Assert.True(Math.Abs(X(headings[i]) - X(cells[i])) < 0.5 && Math.Abs(headings[i].Bounds.Width - cells[i].Bounds.Width) < 0.5,
+                        $"{name}, '{headings[i].Content}': heading {X(headings[i])}+{headings[i].Bounds.Width}, cell {X(cells[i])}+{cells[i].Bounds.Width}");
+                    // A column isn't squeezed narrower than it was given to make room for others.
+                    if (columns[i].Width.IsAbsolute)
+                        Assert.True(cells[i].Bounds.Width >= columns[i].Width.Value - 0.5, $"{name}, '{headings[i].Content}': {cells[i].Bounds.Width} wide, given {columns[i].Width.Value}");
+                    // Over numbers, the heading ends where the numbers end.
+                    if (!cells[i].Classes.Contains("num") ) continue;
+                    var words = headings[i].GetVisualDescendants().OfType<TextBlock>().First();
+                    var value = cells[i].GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text));
+                    if (value is not null)
+                        Assert.True(Math.Abs(Right(words) - Right(value)) <= 2, $"{name}, '{headings[i].Content}': heading ends at {Right(words)}, the number at {Right(value)}");
+                }
+                checkedGrids++;
+            }
+        }
+        for (int tab = 0; tab < 10; tab++) { vm.SelectedTab = tab; CheckShowing($"Tab {tab}"); }
+        vm.SelectedTab = MainViewModel.TabOrders; vm.Orders.SelectedSubTab = 1; CheckShowing("Sales outside Etsy");
+        vm.SelectedTab = MainViewModel.TabReports;
+        for (int sub = 1; sub <= 3; sub++) { vm.Reports.SelectedSubTab = sub; CheckShowing($"Reports {sub}"); }
+        vm.SelectedTab = MainViewModel.TabProducts;
+        for (int sub = 1; sub <= 3; sub++) { vm.Products.SelectedSubTab = sub; CheckShowing($"Products {sub}"); }
+        Assert.True(checkedGrids >= 6, $"Only {checkedGrids} tables were checked");
+
+        // The Ad column has a heading, so it can be sorted.
+        vm.SelectedTab = MainViewModel.TabOrders; vm.Orders.SelectedSubTab = 0; Settle();
+        var orders = window.GetVisualDescendants().OfType<DataGrid>().Single(g => Avalonia.Automation.AutomationProperties.GetName(g) == "Orders");
+        var ad = orders.Columns.Single(c => c.Header as string == "Ad");
+        Assert.Equal("AdAttributed", ad.SortMemberPath);
+        Shot(window, "16 Orders headings");
+        window.Close();
+    }, CancellationToken.None);
+
+    [Fact]
     public Task The_attention_button_opens_home_from_any_tab_and_home_can_choose_files() => Session.Dispatch(() =>
     {
         var (window, vm) = OpenDemo();

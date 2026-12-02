@@ -3,6 +3,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using CraftingMargins.App.ViewModels;
 using CraftingMargins.App.Views;
 using CraftingMargins.Data;
@@ -27,8 +28,44 @@ public partial class App : Application
             foreach (var name in new[] { "PART_HorizontalScrollbar", "PART_VerticalScrollbar" })
                 if (e.NameScope.Find(name) is Avalonia.Controls.Primitives.ScrollBar bar)
                     bar.AllowAutoHide = false;
+            // The headings stop where the rows stop, above the vertical scroll bar (see App.axaml).
+            if (e.NameScope.Find("PART_ColumnHeadersPresenter") is Avalonia.Controls.Control headings)
+                Avalonia.Controls.Grid.SetColumnSpan(headings, 1);
+            // A column of numbers has its heading on the right too, above the numbers.
+            foreach (var column in grid.Columns)
+                if (column.HeaderTemplate is null && column.CellStyleClasses.Contains("num"))
+                    column.HeaderTemplate = RightAlignedHeading;
         });
     }
+
+    /// <summary>
+    /// A heading over numbers: on the right, so it ends where the numbers end.  The theme keeps a space
+    /// for the sort arrow to the right of every heading; here the arrow goes to the left of the words instead.
+    /// </summary>
+    private static readonly Avalonia.Controls.Templates.FuncDataTemplate<object> RightAlignedHeading =
+        new((heading, _) =>
+        {
+            var text = new Avalonia.Controls.TextBlock
+            {
+                Text = heading?.ToString(),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 2, 0),           // the numbers sit 2 further in than a heading
+            };
+            text.AttachedToVisualTree += (_, _) =>
+            {
+                if (text.FindAncestorOfType<Avalonia.Controls.Presenters.ContentPresenter>() is not { Name: "PART_ContentPresenter" } words
+                    || words.GetVisualParent() is not Avalonia.Controls.Grid inside || inside.ColumnDefinitions.Count != 2) return;
+                var arrow = inside.Children.FirstOrDefault(c => c.Name == "SortIcon");
+                if (arrow is null) return;
+                inside.ColumnDefinitions[1].MinWidth = 0;     // the words, as wide as they are
+                Avalonia.Controls.Grid.SetColumn(arrow, 0);   // the rest, with the arrow against the words
+                Avalonia.Controls.Grid.SetColumn(words, 1);
+                arrow.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+                arrow.Margin = new Thickness(0, 0, 4, 0);
+            };
+            return text;
+        });
 
     public override void OnFrameworkInitializationCompleted()
     {

@@ -31,7 +31,7 @@ The app was designed for US shops paid in US dollars. VAT, other currencies and 
 - **Money is `decimal`**, and every fee is rounded through `Money.RoundFee`.
 - **Never guess.** A statement line or a sale the app can't place is shown under Needs attention. It is never given a default.
 - **Never store buyer details.** Names, emails, addresses and buyer-typed text are dropped while a file is read. Tests check this; keep them passing.
-- **Use made-up data only** in tests and examples. Never commit a real Etsy export, a real database or a real cost export.
+- **Use made-up data only** in tests and examples. Never commit a real Etsy export, a real database or a real cost export. A test fails if any number of 8 or more digits in the repository doesn't look made up (`NoRealShopDataTests` says what does). If you have a shop's data in the app on your computer, `dotnet run --project tools/ShopWords -- install` adds a check that stops any commit containing that shop's numbers, titles or part names.
 - **The database layout (schema)** is stamped with `Database.SchemaVersion` and shown on the About tab. Once a version has been released, people have data in that layout: a change to a table or column must bring their data up to the new layout without losing anything, with a test that upgrades a database from each released schema. The schema number goes up once, in the next release, however many changes it has; a release that changes no table keeps the same number.
 - **Dependencies** must be free for commercial use and compatible with the GPL v3. Add each new one to `NOTICE.md`.
 - **Plain words on screen.** The people using this are makers, not accountants or programmers.

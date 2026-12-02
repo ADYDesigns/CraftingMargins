@@ -255,6 +255,8 @@
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
       <Setter Property="Background" Value="{DynamicResource HeaderBrush}"/>
       <Setter Property="Padding" Value="10,6"/>
+      <!-- So a heading over numbers can sit on the right (App.axaml.cs); plain headings stay on the left. -->
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="DataGridCell">
       <Setter Property="FontSize" Value="13"/>

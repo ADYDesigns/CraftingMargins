@@ -27,10 +27,10 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Month" Binding="{Binding Label}" Width="150"/>
-        <DataGridTemplateColumn Header="Net profit" Width="120">
+        <DataGridTemplateColumn CellStyleClasses="num" Header="Net profit" Width="120">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="vm:PnlRow">
-              <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+              <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                          Text="{Binding NetProfit, StringFormat=N2}" Foreground="{Binding NetProfit, Converter={x:Static vm:Converters.NegativeRed}}"/>
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>

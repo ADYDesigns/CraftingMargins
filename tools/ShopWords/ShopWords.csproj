@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A check that runs before each commit on the author's computer: see Program.cs. Not part of the app. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Run with "dotnet", without a separate .exe of its own. -->
+    <UseAppHost>false</UseAppHost>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CraftingMargins.Data\CraftingMargins.Data.csproj" />
+  </ItemGroup>
+
+</Project>

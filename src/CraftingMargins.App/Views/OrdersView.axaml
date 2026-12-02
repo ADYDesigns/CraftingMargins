@@ -21,7 +21,7 @@
             <DataGrid.Columns>
               <DataGridTextColumn Header="Sold" Binding="{Binding SaleDate, StringFormat='{}{0:MMM d, yyyy}'}" SortMemberPath="SaleDate" Width="115"/>
               <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="*" MinWidth="240"/>
-              <DataGridTemplateColumn Header="" Width="52">
+              <DataGridTemplateColumn Header="Ad" SortMemberPath="AdAttributed" Width="72">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:OrderProfit">
                     <Border Classes="pill" Margin="6,0" Background="{DynamicResource BrandLightBrush}" IsVisible="{Binding AdAttributed}"
@@ -31,10 +31,10 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Profit" SortMemberPath="ProfitIfKnown" Width="95">
+              <DataGridTemplateColumn Header="Profit" SortMemberPath="ProfitIfKnown" CellStyleClasses="num" Width="95">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:OrderProfit">
-                    <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                Text="{Binding ProfitIfKnown, StringFormat=N2}" Foreground="{Binding ProfitIfKnown, Converter={x:Static vm:Converters.NegativeRed}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -91,28 +91,28 @@
           </StackPanel>
           <DataGrid AutomationProperties.Name="Sales outside Etsy" ItemsSource="{Binding OtherSales}" SelectedItem="{Binding SelectedOtherSale}" RowHeight="40" CanUserSortColumns="False">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Date" Width="160">
+              <DataGridTemplateColumn Header="Date" Width="150">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:OtherSaleRow">
                     <CalendarDatePicker Classes="cell" SelectedDate="{Binding Date, Converter={x:Static vm:Converters.DateText}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Where" Binding="{Binding Channel}" Width="140"/>
-              <DataGridTemplateColumn Header="Item" Width="300">
+              <DataGridTextColumn Header="Where" Binding="{Binding Channel}" Width="130"/>
+              <DataGridTemplateColumn Header="Item" Width="260">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:OtherSaleRow">
                     <AutoCompleteBox ItemsSource="{Binding ItemOptions}" Text="{Binding Item}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" Margin="4,0"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Options" Binding="{Binding Options}" Width="200"/>
-              <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" CellStyleClasses="num" Width="80"/>
-              <DataGridTextColumn Header="Price" Binding="{Binding Price}" CellStyleClasses="num" Width="95"/>
-              <DataGridTextColumn Header="Shipping" Binding="{Binding Shipping}" CellStyleClasses="num" Width="115"/>
-              <DataGridTextColumn Header="Fees" Binding="{Binding Fees}" CellStyleClasses="num" Width="90"/>
-              <DataGridTextColumn Header="Postage" Binding="{Binding Postage}" CellStyleClasses="num" Width="110"/>
-              <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" MinWidth="160"/>
+              <DataGridTextColumn Header="Options" Binding="{Binding Options}" Width="170"/>
+              <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" CellStyleClasses="num" Width="64"/>
+              <DataGridTextColumn Header="Price" Binding="{Binding Price}" CellStyleClasses="num" Width="80"/>
+              <DataGridTextColumn Header="Shipping" Binding="{Binding Shipping}" CellStyleClasses="num" Width="92"/>
+              <DataGridTextColumn Header="Fees" Binding="{Binding Fees}" CellStyleClasses="num" Width="72"/>
+              <DataGridTextColumn Header="Postage" Binding="{Binding Postage}" CellStyleClasses="num" Width="88"/>
+              <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" MinWidth="100"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

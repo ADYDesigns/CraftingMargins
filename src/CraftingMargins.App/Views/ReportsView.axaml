@@ -30,10 +30,10 @@
           <DataGrid AutomationProperties.Name="Sales by product" ItemsSource="{Binding Products}" IsReadOnly="True" MinHeight="220">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Listing" Binding="{Binding Name}" Width="300"/>
-              <DataGridTemplateColumn Header="Total profit" SortMemberPath="Profit">
+              <DataGridTemplateColumn CellStyleClasses="num" Header="Total profit" SortMemberPath="Profit">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:ProductSales">
-                    <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                Text="{Binding Profit, StringFormat=N2}" Foreground="{Binding Profit, Converter={x:Static vm:Converters.NegativeRed}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -78,10 +78,10 @@
               <DataGridTextColumn Header="Labels" Binding="{Binding Labels, StringFormat=N2}" CellStyleClasses="num"/>
               <DataGridTextColumn Header="Label adjustments" Binding="{Binding Adjustments, StringFormat=N2}" CellStyleClasses="num"/>
               <DataGridTextColumn Header="Paid outside Etsy" Binding="{Binding ExtraShipping, StringFormat=N2}" CellStyleClasses="num"/>
-              <DataGridTemplateColumn Header="Shipping made">
+              <DataGridTemplateColumn CellStyleClasses="num" Header="Shipping made">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:ShippingRow">
-                    <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                Text="{Binding Net, StringFormat=N2}" Foreground="{Binding Net, Converter={x:Static vm:Converters.NegativeRed}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -121,10 +121,10 @@
               <DataGridTextColumn Header="Sales" Binding="{Binding Sales, StringFormat=N2}" CellStyleClasses="num"/>
               <DataGridTextColumn Header="Year before" Binding="{Binding LastSales, StringFormat=N2}" CellStyleClasses="num"/>
               <DataGridTextColumn Header="Change" Binding="{Binding SalesChange, StringFormat={}{0:+0%;-0%;0%}}" CellStyleClasses="num"/>
-              <DataGridTemplateColumn Header="Profit">
+              <DataGridTemplateColumn CellStyleClasses="num" Header="Profit">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:YearRow">
-                    <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                Text="{Binding Profit, StringFormat=N2}" Foreground="{Binding Profit, Converter={x:Static vm:Converters.NegativeRed}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -146,10 +146,10 @@
               <DataGridTextColumn Header="Sold" Binding="{Binding SaleDate, StringFormat='{}{0:MMM d, yyyy}'}" SortMemberPath="SaleDate"/>
               <DataGridTextColumn Header="Order" Binding="{Binding OrderId}"/>
               <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="320"/>
-              <DataGridTemplateColumn Header="Profit" SortMemberPath="ProfitIfKnown" Width="90">
+              <DataGridTemplateColumn CellStyleClasses="num" Header="Profit" SortMemberPath="ProfitIfKnown" Width="90">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:OrderProfit">
-                    <TextBlock Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Margin="10,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"
                                Text="{Binding ProfitIfKnown, StringFormat=N2}" Foreground="{Binding ProfitIfKnown, Converter={x:Static vm:Converters.NegativeRed}}"/>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
