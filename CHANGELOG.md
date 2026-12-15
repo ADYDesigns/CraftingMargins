@@ -2,12 +2,24 @@
 
 What changed in each version, newest first. Versions before the first public release were early test builds.
 
+## 0.9.7 (December 14, 2026)
+
+### New
+- **If Windows blocks the program.** On computers with Smart App Control turned on, Windows blocks the download with no way to run it anyway. There's now a .NET version for those computers: install Microsoft's free .NET 10 Desktop Runtime once, extract the zip, and start it from a shortcut. The README's "If Windows blocks it" section has the steps, and the zip includes them too.
+- **(none) in cost rules.** Each option in a cost rule now has **(none)** next to (any). It matches only sales that don't have that option, such as sales from before that option was added to the listing. Before, a rule for those older sales had to use (any), which also matched the new sales and counted their parts twice.
+
+### Fixes
+- **Table columns line up.** In every table, the cells after a stretching column sat a little to the left of their headings. They now sit under them. Number headings (Profit, Price, Fees and so on) are on the right, where the numbers end.
+- **Orders:** the Ad column has a heading and sorts ad sales together. On **Sales outside Etsy**, Fees and Postage are no longer squeezed to a sliver at the normal window size.
+- **Home:** the buttons under a warning's list, such as **Remove it from all sales**, did nothing if no row was picked. They now say "Nothing is selected" and what to click first.
+
 ## 0.9.6 (November 30, 2026)
 
 A fix for anyone who imports Etsy's order files. Importing them could remove the cost from past sales.
 
 - **Renamed options in order files.** When an option had been renamed on Etsy since an order ("Color" to "Shade color", say), importing the Sold Order Items file joined the old option onto the one before it, so no cost rule matched those sales. The old name is now read as an option of its own.
 - **If it happened to you,** import your Sold Order Items file again with this version. Your cost rules were never changed and don't need editing. Sales that came only from the Etsy sync weren't affected.
+
 ## 0.9.5 (November 29, 2026)
 
 ### New
