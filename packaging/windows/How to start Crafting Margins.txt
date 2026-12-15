@@ -1,0 +1,29 @@
+Crafting Margins for Windows: the .NET version
+==============================================
+
+Use this version if Windows blocks Crafting_Margins_..._Windows.exe (Smart App
+Control: "Part of this app has been blocked"). It runs through Microsoft's .NET,
+which Windows trusts.
+
+1. Install Microsoft's .NET 10 Desktop Runtime (once)
+   Go to  https://dotnet.microsoft.com/download/dotnet/10.0
+   Under ".NET Desktop Runtime", click the Windows "x64" installer, then run it.
+
+2. Put the program in C:\Crafting Margins
+   Right-click the downloaded zip and choose "Extract All...".
+   Type  C:\Crafting Margins  as the folder, then click Extract.
+
+3. Make a shortcut to start it (once)
+   Right-click the desktop, choose New > Shortcut, and paste this as the location:
+
+   C:\Windows\System32\conhost.exe --headless "C:\Program Files\dotnet\dotnet.exe" "C:\Crafting Margins\Crafting Margins.dll"
+
+   Click Next, name it  Crafting Margins , and click Finish.
+   For the app's icon: right-click the shortcut > Properties > Change Icon >
+   Browse, and pick  C:\Crafting Margins\Crafting Margins.ico .
+
+Double-click the shortcut to start Crafting Margins.
+
+To update: delete everything in C:\Crafting Margins, then extract the new zip
+there the same way. The shortcut keeps working. Your shop's data isn't in this
+folder (it's in Documents\Crafting Margins), so it isn't touched.

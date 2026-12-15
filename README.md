@@ -35,12 +35,29 @@ The pictures are of the made-up demo shop.
 
 ## Download and install
 
-Downloads are on the [Releases](../../releases) page. There's nothing to install and nothing else to download: each one includes everything it needs.
+Downloads are on the [Releases](../../releases) page.
 
 ### Windows
 
-1. Download `Crafting_Margins_<version>_Windows.exe` (about 50 MB, for 64-bit Windows 10 or 11) and keep it anywhere you like.
+1. Download `Crafting_Margins_<version>_Windows.exe` (about 50 MB, for 64-bit Windows 10 or 11) and keep it anywhere you like. There's nothing to install.
 2. Run it. The first time, Windows shows **"Windows protected your PC"**. Click **More info**, then **Run anyway**. You won't see this again.
+
+#### If Windows blocks it
+
+Some computers have **Smart App Control** turned on, which blocks the program with no way to run it anyway. Use the .NET version instead. It runs through Microsoft's .NET, which Windows trusts. You set it up once:
+
+1. **Install Microsoft's .NET 10 Desktop Runtime.** Go to [dotnet.microsoft.com/download/dotnet/10.0](https://dotnet.microsoft.com/download/dotnet/10.0). Under **.NET Desktop Runtime**, click the Windows **x64** installer and run it.
+2. **Download** `Crafting_Margins_<version>_Windows_DotNet.zip` from the Releases page.
+3. **Right-click the zip** and choose **Extract All…**. Type `C:\Crafting Margins` as the folder, then click **Extract**.
+4. **Make a shortcut.** Right-click the desktop, choose **New → Shortcut**, and paste this as the location:
+
+   ```
+   C:\Windows\System32\conhost.exe --headless "C:\Program Files\dotnet\dotnet.exe" "C:\Crafting Margins\Crafting Margins.dll"
+   ```
+
+   Click **Next**, name it **Crafting Margins**, and click **Finish**. For the app's icon, right-click the shortcut → **Properties → Change Icon → Browse**, and pick `C:\Crafting Margins\Crafting Margins.ico`.
+
+Double-click the shortcut to start it. To update, delete everything in `C:\Crafting Margins` and extract the new zip there the same way; the shortcut keeps working. Your shop's data isn't in that folder, so it isn't touched. The zip includes these steps as `How to start Crafting Margins.txt`.
 
 ### Mac
 
@@ -57,7 +74,7 @@ Windows and macOS show this warning for any program whose maker hasn't been veri
 
 To be sure your download is the real one, compare its checksum with the one listed on the release page. In the folder you downloaded it to:
 
-- Windows (PowerShell): `Get-FileHash Crafting_Margins_*_Windows.exe -Algorithm SHA256`
+- Windows (PowerShell): `Get-FileHash Crafting_Margins_*_Windows* -Algorithm SHA256`
 - Mac (Terminal): `shasum -a 256 Crafting_Margins_*_macOS_*.zip`
 
 The same 64 characters mean the file is exactly what was published.
@@ -130,7 +147,7 @@ dotnet test
 dotnet run --project src/CraftingMargins.App
 ```
 
-- **Windows program:** `dotnet publish src/CraftingMargins.App -c Release -r win-x64 -o publish` makes one self-contained `Crafting Margins.exe`.
+- **Windows program:** `dotnet publish src/CraftingMargins.App -c Release -r win-x64 -o publish` makes one self-contained `Crafting Margins.exe`. `pwsh packaging/windows/make-dotnet-zip.ps1` makes the .NET version zip in `publish`.
 - **Mac app:** on a Mac, `packaging/macos/make-app.sh osx-arm64` (or `osx-x64` for Intel) builds `Crafting Margins.app` with its icon and zips it. GitHub builds both when a version is tagged (`.github/workflows/mac-app.yml`).
 - Setting the `CRAFTING_MARGINS_DATA` environment variable points the app at another data folder, which is handy for testing.
 
