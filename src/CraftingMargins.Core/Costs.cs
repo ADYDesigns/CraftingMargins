@@ -149,6 +149,11 @@ public sealed class MappingRule
     public int SortOrder { get; set; }
 
     public const string Any = "*";
+    /// <summary>
+    /// Only sales that don't have this option at all: the sales from before an option was added
+    /// to the listing (a "Pack Size" added later, say).  Written the same in the cost files.
+    /// </summary>
+    public const string None = "(none)";
 
     public bool Matches(IReadOnlyList<KeyValuePair<string, string>> variations)
     {
@@ -156,6 +161,11 @@ public sealed class MappingRule
         {
             if (string.IsNullOrWhiteSpace(wanted) || wanted == Any) continue;
             var actual = variations.FirstOrDefault(v => string.Equals(v.Key, name, StringComparison.OrdinalIgnoreCase));
+            if (string.Equals(wanted.Trim(), None, StringComparison.OrdinalIgnoreCase))
+            {
+                if (actual.Key is not null && !string.IsNullOrWhiteSpace(actual.Value)) return false;
+                continue;
+            }
             if (actual.Key is null) return false;
             if (!string.Equals(actual.Value.Trim(), wanted.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
         }

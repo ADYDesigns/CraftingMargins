@@ -53,7 +53,7 @@
                     <Button Content="Save" Margin="0,0,12,0" Command="{Binding SaveListingPackagingCommand}"/>
                     <TextBlock Classes="hint" Margin="0,4,0,0" VerticalAlignment="Center" Text="Blank = the per-unit packaging in Settings. Per-order packaging always comes from Settings."/>
                   </WrapPanel>
-                  <TextBlock Classes="hint" Margin="0" Text="Every rule whose conditions match a sale adds its parts. For example, for a plant pot: 'Pot' when Size = Large; 'Saucer' when Saucer = Yes; 'Feet' multiplied by the number in Sets of Feet. A rule with only a fixed cost suits products you don't print."/>
+                  <TextBlock Classes="hint" Margin="0" Text="Every rule whose conditions match a sale adds its parts. For example, for a plant pot: 'Pot' when Size = Large; 'Saucer' when Saucer = Yes; 'Feet' multiplied by the number in Sets of Feet. A rule with only a fixed cost suits products you don't print. (any) matches every sale; (none) matches only sales without that option, such as those from before it was added."/>
                   <StackPanel Classes="buttons">
                     <Button Content="Add rule" Command="{Binding AddRuleCommand}"/>
                     <Button Classes="danger" Content="Delete rule" Command="{Binding DeleteRuleCommand}"/>

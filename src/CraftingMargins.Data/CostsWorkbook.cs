@@ -120,6 +120,7 @@ public static class CostsWorkbook
             "   A listing with no options: fill in one row, leave Conditions empty, and pick the Part and Quantity.",
             "   A listing with options: add a row for each option that changes the cost, with Conditions such as  Size:Large  or  Size:Large,Color:Oak  (copy the names and values from the last column).",
             "   Leave out options that don't change the cost, such as color: a rule only checks the options named in its Conditions.",
+            "   An option added to a listing later (a Pack Size, say): Pack Size:(none) is for the sales from before, which don't have it.",
             "   Every rule that matches a sale adds up. A part used by several options can have its own rule, with Conditions naming just that option.",
             "   Two parts in one rule: add a second row with the same Listing ID, Rule and Conditions.",
             "   Multiply by: the name of an option holding a number, such as  Pack Size  for \"4 Pack\". The quantity is multiplied by that number.",

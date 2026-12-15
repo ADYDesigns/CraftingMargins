@@ -128,7 +128,8 @@ public sealed partial class RuleRow : ObservableObject
     {
         get
         {
-            var conds = Conditions.Where(c => c.Selected != ProductsViewModel.AnyValue).Select(c => $"{c.VariationName} = {c.Selected}").ToList();
+            var conds = Conditions.Where(c => c.Selected != ProductsViewModel.AnyValue)
+                .Select(c => c.Selected == MappingRule.None ? $"{c.VariationName} isn't on the sale" : $"{c.VariationName} = {c.Selected}").ToList();
             return conds.Count == 0 ? "Every sale of this listing" : "When " + string.Join(" and ", conds);
         }
     }
@@ -490,8 +491,9 @@ public sealed partial class ProductsViewModel : ObservableObject
         var seen = SeenVariations();
         foreach (var name in seen.Keys.Union(r.Conditions.Keys, StringComparer.OrdinalIgnoreCase))
         {
-            var options = new List<string> { AnyValue };
-            if (seen.TryGetValue(name, out var vals)) options.AddRange(vals.OrderBy(v => v));
+            // (none): sales without this option, such as those from before it was added to the listing.
+            var options = new List<string> { AnyValue, MappingRule.None };
+            if (seen.TryGetValue(name, out var vals)) options.AddRange(vals.Where(v => v != MappingRule.None).OrderBy(v => v));
             var selected = r.Conditions.TryGetValue(name, out var c) && c != MappingRule.Any ? c : AnyValue;
             if (!options.Contains(selected, StringComparer.OrdinalIgnoreCase)) options.Add(selected);
             var cond = new ConditionRow { VariationName = name, Options = options, Selected = selected };

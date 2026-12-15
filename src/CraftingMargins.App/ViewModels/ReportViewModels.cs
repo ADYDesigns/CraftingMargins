@@ -593,16 +593,24 @@ public sealed partial class AttentionViewModel(MainViewModel main) : ObservableO
         await main.RefreshAsync($"{SelectedUnknown.Type} lines whose title contains \"{text}\" now count as {CategoryToAssign}.");
     }
 
-    [RelayCommand]
-    private void GoToRules()
+    /// <summary>A button that acts on the picked row was clicked with none picked: say so, rather than do nothing.</summary>
+    private Task NothingSelected(string whatToDo)
     {
-        if (SelectedUnmapped is not null) main.GoToRulesFor(SelectedUnmapped.ListingId);
+        main.Status = "Nothing is selected. " + whatToDo;
+        return Dialogs.Info("Nothing is selected", whatToDo);
+    }
+
+    [RelayCommand]
+    private async Task GoToRules()
+    {
+        if (SelectedUnmapped is null) { await NothingSelected("Click a sale in the list first, then the button."); return; }
+        main.GoToRulesFor(SelectedUnmapped.ListingId);
     }
 
     [RelayCommand]
     private async Task DropSuspect()
     {
-        if (SelectedSuspect is not { } name) return;
+        if (SelectedSuspect is not { } name) { await NothingSelected("Click an option in the list first, then the button."); return; }
         if (!await Dialogs.Confirm("Remove personalization",
                 $"Remove \"{name}\" from every stored sale, and skip it on future imports?\n\nUse this for free text the buyer typed (names, messages). It can't be undone, but re-importing your order files brings it back if you change your mind.",
                 "Remove it")) return;
@@ -616,7 +624,7 @@ public sealed partial class AttentionViewModel(MainViewModel main) : ObservableO
     [RelayCommand]
     private async Task KeepSuspect()
     {
-        if (SelectedSuspect is not { } name) return;
+        if (SelectedSuspect is not { } name) { await NothingSelected("Click an option in the list first, then the button."); return; }
         var kept = main.Services.Settings.KeptVariationNames;
         if (!kept.Contains(name, StringComparer.OrdinalIgnoreCase)) kept.Add(name);
         main.Services.SaveSettings();

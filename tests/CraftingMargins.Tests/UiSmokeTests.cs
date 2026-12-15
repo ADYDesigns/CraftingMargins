@@ -204,6 +204,31 @@ public sealed class UiSmokeTests : IDisposable
         window.Close();
     }, CancellationToken.None);
 
+    /// <summary>These buttons act on the picked row.  With none picked, a click did nothing and said nothing.</summary>
+    [Fact]
+    public Task Home_buttons_say_when_nothing_is_selected() => Ui(async () =>
+    {
+        var (window, vm) = OpenDemo();
+        vm.SelectedTab = 0;
+        Settle();
+        vm.Attention.SelectedSuspect = null;
+        vm.Attention.SelectedUnmapped = null;
+        foreach (var command in new[] { vm.Attention.DropSuspectCommand, vm.Attention.KeepSuspectCommand, vm.Attention.GoToRulesCommand })
+        {
+            vm.Status = "";
+            await command.ExecuteAsync(null);
+            Assert.StartsWith("Nothing is selected.", vm.Status);
+        }
+        Assert.Contains("Name on keychain", vm.Attention.SuspectNames);      // and nothing was changed
+        Assert.Equal(0, vm.SelectedTab);
+
+        // Once the text is gone from the sales, so is the warning.
+        Assert.True(vm.Services.Db.StripVariationName("Name on keychain") > 0);
+        await vm.RefreshAsync("");
+        Assert.False(vm.Attention.HasSuspects);
+        window.Close();
+    }, CancellationToken.None);
+
     [Fact]
     public Task Every_table_has_its_cells_under_their_headings() => Session.Dispatch(() =>
     {
