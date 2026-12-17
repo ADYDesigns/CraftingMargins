@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. Versions before the first public release were early test builds.
 
+## 0.9.8 (December 16, 2026)
+
+- **A tidier .NET version for Windows.** Extracting the zip now gives one Crafting Margins folder with just the steps and a Program folder for the app's files. Extract it to `C:\` and make the desktop shortcut once, as the README's "If Windows blocks it" steps show. The shortcut can't come in the zip, because Smart App Control blocks shortcuts downloaded from the internet. If you set up the 0.9.7 .NET version, delete `C:\Crafting Margins`, extract this zip to `C:\`, and replace your shortcut's location with the new line in the README.
+- **Wording:** the welcome screen and Settings ask "What do you make?", and the first choice reads "3D printed items" instead of "3D printing". Your choice is kept.
+
 ## 0.9.7 (December 14, 2026)
 
 ### New
