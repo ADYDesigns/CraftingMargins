@@ -38,7 +38,7 @@
                   <TextBlock Classes="hint" Text="The least you want to make on each sale after every Etsy fee, ad and cost. Prices that would make less, even on a sale that came through an Offsite Ad, get flagged."/>
                 </StackPanel>
                 <StackPanel>
-                  <TextBlock Classes="label" Text="What you make"/>
+                  <TextBlock Classes="label" Text="What do you make?"/>
                   <ComboBox Width="460" HorizontalAlignment="Left" ItemsSource="{Binding CraftNames}" SelectedIndex="{Binding CraftIndex}"/>
                   <TextBlock Classes="hint" Text="Sets starting points only: the unit a new material starts in, and the examples in the hints. Nothing you have entered changes."/>
                 </StackPanel>

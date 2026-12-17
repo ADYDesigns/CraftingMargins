@@ -117,7 +117,7 @@
             </StackPanel>
 
             <StackPanel>
-              <TextBlock Classes="label" Text="What you make"/>
+              <TextBlock Classes="label" Text="What do you make?"/>
               <ComboBox Name="CraftBox" Width="380" HorizontalAlignment="Left"/>
               <TextBlock Classes="hint" Text="Sets a few starting points: the unit materials are measured in, the names of your first expense categories, and whether machine time is tracked."/>
             </StackPanel>

@@ -24,7 +24,7 @@ public static class Crafts
 {
     public static readonly (Craft Craft, string Name)[] All =
     [
-        (Craft.Printing3D, "3D printing"),
+        (Craft.Printing3D, "3D printed items"),
         (Craft.CandlesAndSoap, "Candles, soap and other poured or mixed goods"),
         (Craft.YarnAndFiber, "Yarn, fabric and fiber"),
         (Craft.Other, "Something else"),
