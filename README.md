@@ -47,17 +47,18 @@ Downloads are on the [Releases](../../releases) page.
 Some computers have **Smart App Control** turned on, which blocks the program with no way to run it anyway. Use the .NET version instead. It runs through Microsoft's .NET, which Windows trusts. You set it up once:
 
 1. **Install Microsoft's .NET 10 Desktop Runtime.** Go to [dotnet.microsoft.com/download/dotnet/10.0](https://dotnet.microsoft.com/download/dotnet/10.0). Under **.NET Desktop Runtime**, click the Windows **x64** installer and run it.
-2. **Download** `Crafting_Margins_<version>_Windows_DotNet.zip` from the Releases page.
-3. **Right-click the zip** and choose **Extract All…**. Type `C:\Crafting Margins` as the folder, then click **Extract**.
-4. **Make a shortcut.** Right-click the desktop, choose **New → Shortcut**, and paste this as the location:
+2. **Download** `Crafting_Margins_<version>_Windows_DotNet.zip` from the Releases page. Right-click it, choose **Extract All…**, type `C:\` as the folder, and click **Extract**. That makes the folder `C:\Crafting Margins`.
+3. **Make a shortcut.** Right-click the desktop, choose **New → Shortcut**, and paste this as the location:
 
    ```
-   C:\Windows\System32\conhost.exe --headless "C:\Program Files\dotnet\dotnet.exe" "C:\Crafting Margins\Crafting Margins.dll"
+   C:\Windows\System32\conhost.exe --headless "C:\Program Files\dotnet\dotnet.exe" "C:\Crafting Margins\Program\Crafting Margins.dll"
    ```
 
-   Click **Next**, name it **Crafting Margins**, and click **Finish**. For the app's icon, right-click the shortcut → **Properties → Change Icon → Browse**, and pick `C:\Crafting Margins\Crafting Margins.ico`.
+   Click **Next**, name it **Crafting Margins**, and click **Finish**. For the app's icon, right-click the shortcut → **Properties → Change Icon → Browse**, and pick `C:\Crafting Margins\Program\Crafting Margins.ico`.
 
-Double-click the shortcut to start it. To update, delete everything in `C:\Crafting Margins` and extract the new zip there the same way; the shortcut keeps working. Your shop's data isn't in that folder, so it isn't touched. The zip includes these steps as `How to start Crafting Margins.txt`.
+Double-click the shortcut to start it. The shortcut can't come in the zip, because Smart App Control blocks shortcuts downloaded from the internet.
+
+To update, delete the `C:\Crafting Margins` folder and extract the new zip to `C:\` the same way; the shortcut keeps working. Your shop's data isn't in that folder, so it isn't touched. The zip includes these steps as `How to start Crafting Margins.txt`.
 
 ### Mac
 
