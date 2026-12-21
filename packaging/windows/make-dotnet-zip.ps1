@@ -1,6 +1,6 @@
 # Builds the ".NET version" of the Windows download, for computers where Windows (Smart App
-# Control) blocks the single unsigned .exe. Microsoft's .NET is signed by Microsoft, so Windows
-# lets it run the program.
+# Control) blocks the single unsigned .exe. It sometimes opens when the .exe doesn't, but not
+# always: Smart App Control judges each of our unsigned files too, and blocked version 0.9.9.
 #
 # The zip holds one folder, laid out so there's little to see:
 #   Crafting Margins\

@@ -44,7 +44,9 @@ Downloads are on the [Releases](../../releases) page.
 
 #### If Windows blocks it
 
-Some computers have **Smart App Control** turned on, which blocks the program with no way to run it anyway. Use the .NET version instead. It runs through Microsoft's .NET, which Windows trusts. You set it up once:
+Some computers have **Smart App Control** turned on. It blocks programs that aren't signed and that Microsoft doesn't recognize yet, with no **Run anyway** button. Crafting Margins isn't signed (see [Why the warning?](#why-the-warning)), so each new version may be blocked. There are two things you can try.
+
+**Try the .NET version.** It runs through Microsoft's .NET, and sometimes opens when the `.exe` doesn't. Smart App Control can block it too, sometimes without showing a message: the app just doesn't open. You set it up once:
 
 1. **Install Microsoft's .NET 10 Desktop Runtime.** Go to [dotnet.microsoft.com/download/dotnet/10.0](https://dotnet.microsoft.com/download/dotnet/10.0). Under **.NET Desktop Runtime**, click the Windows **x64** installer and run it.
 2. **Download** `Crafting_Margins_<version>_Windows_DotNet.zip` from the Releases page. Right-click it, choose **Extract All…**, type `C:\` as the folder, and click **Extract**. That makes the folder `C:\Crafting Margins`.
@@ -59,6 +61,12 @@ Some computers have **Smart App Control** turned on, which blocks the program wi
 Double-click the shortcut to start it. The shortcut can't come in the zip, because Smart App Control blocks shortcuts downloaded from the internet.
 
 To update, delete the `C:\Crafting Margins` folder and extract the new zip to `C:\` the same way; the shortcut keeps working. Your shop's data isn't in that folder, so it isn't touched. The zip includes these steps as `How to start Crafting Margins.txt`.
+
+**Or turn Smart App Control off, at your own risk.** Open **Windows Security → App & browser control → Smart App Control settings** and choose **Off**. Before you do:
+
+- It protects your whole computer, not just against this program. While it's off, Windows won't use it to block any other unknown program either.
+- Some versions of Windows won't let you turn it back on without resetting or reinstalling Windows. Check what that page says first.
+- It's your decision. If you're not comfortable with it, leave it on. A version that's blocked today may be allowed later, but there's no way to know when.
 
 ### Mac
 

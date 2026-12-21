@@ -1,9 +1,10 @@
 Crafting Margins for Windows: the .NET version
 ==============================================
 
-Use this version if Windows blocks Crafting_Margins_..._Windows.exe (Smart App
-Control: "Part of this app has been blocked"). It runs through Microsoft's .NET,
-which Windows trusts. You set it up once:
+Try this version if Windows blocks Crafting_Margins_..._Windows.exe (Smart App
+Control: "Part of this app has been blocked"). It runs through Microsoft's .NET
+and sometimes opens when the .exe doesn't. Smart App Control can block it too,
+sometimes without a message. You set it up once:
 
 1. Install Microsoft's .NET 10 Desktop Runtime
    Go to  https://dotnet.microsoft.com/download/dotnet/10.0
@@ -24,6 +25,12 @@ which Windows trusts. You set it up once:
    Browse, and pick  C:\Crafting Margins\Program\Crafting Margins.ico .
 
 Double-click the shortcut to start Crafting Margins.
+
+If it doesn't open, Smart App Control has probably blocked it. You can turn that
+off in Windows Security > App & browser control > Smart App Control settings, at
+your own risk: it protects your whole computer, and some versions of Windows
+won't let you turn it back on without resetting Windows. If you're not
+comfortable with that, leave it on.
 
 To update: delete the C:\Crafting Margins folder, then extract the new zip to C:\
 the same way. The shortcut keeps working. Your shop's data isn't in this folder
