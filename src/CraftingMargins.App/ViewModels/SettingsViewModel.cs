@@ -66,6 +66,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
     }
 
+    /// <summary>The Store updates its own copy, so that one has no update check to turn on or off.</summary>
+    public bool ShowUpdateCheck => !StorePackage.IsPackaged;
+
     [ObservableProperty] private string _shopName = "";
     [ObservableProperty] private decimal _profitFloor;
     [ObservableProperty] private int _backupsToKeep;

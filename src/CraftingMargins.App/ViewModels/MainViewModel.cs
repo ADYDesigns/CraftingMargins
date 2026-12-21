@@ -96,10 +96,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == TabPricing) _ = Pricing.OnShown();
     }
 
-    /// <summary>One request to GitHub on start (Settings can turn it off).  Never downloads anything.</summary>
+    /// <summary>One request to GitHub on start (Settings can turn it off).  Never downloads anything.  The Store copy skips it: the Store updates that one.</summary>
     public async Task CheckForUpdate()
     {
-        if (!Services.Settings.CheckForUpdates || Services.IsDemo) return;
+        if (StorePackage.IsPackaged || !Services.Settings.CheckForUpdates || Services.IsDemo) return;
         try
         {
             var r = await UpdateCheck.NewerReleaseAsync(AppServices.Http, AppServices.GitHubRepo, AppServices.Version);

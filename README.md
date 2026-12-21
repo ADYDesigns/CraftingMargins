@@ -138,7 +138,7 @@ The app only asks for permission to read (`transactions_r`, `listings_r`, `shops
 - **Everything stays on your computer**, in one folder: `Documents/Crafting Margins` unless you move it (**Settings → Program settings → Move to another folder**). The About tab shows which folder is in use.
 - **Never stored:** buyer names, user IDs, emails and addresses.
 - **Backups** are made when the app closes, if anything changed. The newest 3 are kept (Settings: 0 to 10; 0 turns them off), and Settings can put them in another folder, such as OneDrive or a USB drive. Each backup is one file and includes your category rules and settings.
-- **Network:** the app only goes online for the Etsy API (if you connect it) and, once at start, to check this project's GitHub page for a newer version. It never downloads anything by itself, and Settings can turn the check off.
+- **Network:** the app only goes online for the Etsy API (if you connect it) and, once at start, to check this project's GitHub page for a newer version. It never downloads anything by itself, and Settings can turn the check off. [PRIVACY.md](PRIVACY.md) has the full privacy policy.
 - **One copy at a time:** only one copy of the app can have a data folder open, because two would overwrite each other's changes.
 
 ## Settings worth knowing
@@ -157,6 +157,7 @@ dotnet run --project src/CraftingMargins.App
 ```
 
 - **Windows program:** `dotnet publish src/CraftingMargins.App -c Release -r win-x64 -o publish` makes one self-contained `Crafting Margins.exe`. `pwsh packaging/windows/make-dotnet-zip.ps1` makes the .NET version zip in `publish`.
+- **Microsoft Store package:** `packaging/store/make-store-package.ps1` makes it, using the Windows SDK. The **Store package** workflow (`.github/workflows/store-package.yml`) runs it on GitHub and checks that the installed app starts.
 - **Mac app:** on a Mac, `packaging/macos/make-app.sh osx-arm64` (or `osx-x64` for Intel) builds `Crafting Margins.app` with its icon and zips it. GitHub builds both when a version is tagged (`.github/workflows/mac-app.yml`).
 - Setting the `CRAFTING_MARGINS_DATA` environment variable points the app at another data folder, which is handy for testing.
 

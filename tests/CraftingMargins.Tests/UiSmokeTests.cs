@@ -349,6 +349,16 @@ public sealed class UiSmokeTests : IDisposable
     }
 
     [Fact]
+    public Task An_ordinary_copy_is_not_taken_for_the_store_copy() => Ui(() =>
+    {
+        var (vm, _) = OpenEmptyShop();
+        Assert.False(StorePackage.IsPackaged);
+        Assert.True(vm.Settings.ShowUpdateCheck);                           // only the Store copy hides it
+        Assert.Contains("check of GitHub", TermsWindow.PrivacyStatement);
+        return Task.CompletedTask;
+    }, CancellationToken.None);
+
+    [Fact]
     public Task A_material_in_an_earlier_recipe_of_a_part_cannot_be_deleted() => Ui(async () =>
     {
         var (vm, _) = OpenEmptyShop();

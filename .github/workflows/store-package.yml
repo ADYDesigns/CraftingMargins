@@ -1,0 +1,60 @@
+# Builds the Microsoft Store package and checks that it starts as an installed app.  It runs
+# only by hand: Actions tab → "Store package" → "Run workflow".  The package appears under the
+# run's "Artifacts", ready to upload to Partner Center.  Nothing is published automatically.
+
+name: Store package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Trial version such as 1.0.0 (only needed while the app''s version starts with 0)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  store-package:
+    runs-on: windows-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Build the package
+        shell: pwsh
+        env:
+          TRIAL_VERSION: ${{ inputs.version }}
+        run: ./packaging/store/make-store-package.ps1 -PackageVersion $env:TRIAL_VERSION
+
+      # Install it from its unpacked files (that needs no signature) and start it the way the
+      # Start menu does.  The log shows that it started and knows it's the Store copy.
+      - name: Check the installed app starts
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key AllowDevelopmentWithoutDevLicense 1 -Type DWord
+          powershell -NoProfile -Command "`$ErrorActionPreference='Stop'; Add-AppxPackage -Register publish\store-layout\AppxManifest.xml; (Get-AppxPackage *CraftingMargins*).PackageFamilyName" | Tee-Object -Variable family
+          if ($LASTEXITCODE -ne 0) { throw 'The package did not install.' }
+          Start-Process "shell:AppsFolder\$(@($family)[-1])!App"
+          Start-Sleep 20
+          $running = Get-Process 'Crafting Margins' -ErrorAction SilentlyContinue
+          $logs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Crafting Margins\Logs'
+          Get-ChildItem $logs -ErrorAction SilentlyContinue | Get-Content
+          if (-not $running) { throw 'The app exited during start-up.' }
+          if (-not (Select-String -Path "$logs\*.log" -Pattern 'started \(Microsoft Store\)' -Quiet)) { throw 'The app did not see that it is the Store copy, or did not write to Documents.' }
+          $running | Stop-Process
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crafting Margins for the Microsoft Store
+          path: publish/*_Store.msix

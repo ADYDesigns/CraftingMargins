@@ -21,8 +21,8 @@ public partial class TermsWindow : Window
         $"Everything you import is stored only in the app's data folder on this computer ({DefaultFolderText}, unless you move it in Settings). The app keeps order numbers, dates, items, " +
         "variations and money amounts. It never stores buyer names, user IDs, emails or addresses, even though Etsy's exports include them, " +
         "and you can remove personalization text too; data pulled through the Etsy API is treated the same way. Nothing is sent anywhere, except " +
-        "read-only requests to Etsy for your own shop's data (only if you connect the Etsy API) and a check of GitHub for a newer version, which " +
-        "you can turn off. Orders and ledger history are kept because the monthly and yearly reports need them. Your Etsy app's shared secret " +
+        "read-only requests to Etsy for your own shop's data (only if you connect the Etsy API)" +
+        (StorePackage.IsPackaged ? "" : " and a check of GitHub for a newer version, which you can turn off") + ". Orders and ledger history are kept because the monthly and yearly reports need them. Your Etsy app's shared secret " +
         $"and connection {SecretsText}. Settings → Delete all data empties the database; it tells you where your backups are so you can delete those too, " +
         "and the Etsy connection is removed on the Etsy API tab.";
 

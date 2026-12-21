@@ -5,6 +5,7 @@ What changed in each version, newest first. Versions before the first public rel
 ## Not released yet
 
 - **If Windows blocks the program:** the README and the steps in the .NET zip said the .NET version gets around Smart App Control. It doesn't always, because Smart App Control can block it too. They now say so, and explain what turning Smart App Control off means.
+- **Getting ready for the Microsoft Store:** the app can now be built as a Store package. The Store will update that copy, so it doesn't check GitHub for new versions. There's also a [privacy policy](PRIVACY.md).
 
 ## 0.9.9 (December 21, 2026)
 

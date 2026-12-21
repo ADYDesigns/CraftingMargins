@@ -106,7 +106,7 @@ public partial class App : Application
             }
             AppTheme.Apply(this, services.Settings.ThemeMode, services.Settings.AccentColor);
             AppTheme.ShowTableFocusOutline(this, services.Settings.ShowTableFocusOutline);
-            Log.Write($"Crafting Margins {AppServices.Version} started.");
+            Log.Write($"Crafting Margins {AppServices.Version} started{(StorePackage.IsPackaged ? " (Microsoft Store)" : "")}.");
             if (DataFolderMissing is not null) Log.Write($"The chosen data folder {DataFolderMissing} wasn't found; using the default.");
 
             RealServices = services;

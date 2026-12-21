@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>Crafting Margins</AssemblyName>
     <RootNamespace>CraftingMargins.App</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>  <!-- for the generated code that calls Windows (StorePackage.cs) -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\CraftingMargins.ico</ApplicationIcon>

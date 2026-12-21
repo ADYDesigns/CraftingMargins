@@ -140,7 +140,7 @@
               </StackPanel>
             </Border>
 
-            <Border Classes="card">
+            <Border Classes="card" IsVisible="{Binding ShowUpdateCheck}">
               <StackPanel Spacing="8">
                 <TextBlock Classes="h2" Text="Updates"/>
                 <CheckBox IsChecked="{Binding CheckForUpdates}" Content="Check GitHub for a newer version when the app starts"/>
