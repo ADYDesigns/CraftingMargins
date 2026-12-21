@@ -30,7 +30,10 @@ public partial class App : Application
                     bar.AllowAutoHide = false;
             // The headings stop where the rows stop, above the vertical scroll bar (see App.axaml).
             if (e.NameScope.Find("PART_ColumnHeadersPresenter") is Avalonia.Controls.Control headings)
+            {
                 Avalonia.Controls.Grid.SetColumnSpan(headings, 1);
+                headings.ClipToBounds = true;
+            }
             // A column of numbers has its heading on the right too, above the numbers.
             foreach (var column in grid.Columns)
                 if (column.HeaderTemplate is null && column.CellStyleClasses.Contains("num"))

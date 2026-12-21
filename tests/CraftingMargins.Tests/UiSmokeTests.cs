@@ -19,7 +19,8 @@ namespace CraftingMargins.Tests;
 /// would: every tab is shown, things are edited, saved and reloaded.  These catch a screen
 /// that no longer opens or a binding that broke, which the arithmetic tests can't.
 ///
-/// Set CRAFTING_MARGINS_SCREENSHOTS to a folder to also save a picture of each tab.
+/// Set CRAFTING_MARGINS_SCREENSHOTS to a folder to also save a picture of each tab, and
+/// CRAFTING_MARGINS_SCREENSHOT_SIZE to a size such as 1600x900 (the Microsoft Store needs at least 1366x768).
 /// </summary>
 public sealed class UiSmokeTests : IDisposable
 {
@@ -73,6 +74,12 @@ public sealed class UiSmokeTests : IDisposable
     public Task Every_tab_opens_on_the_demo_shop() => Session.Dispatch(() =>
     {
         var (window, vm) = OpenDemo();
+        if (Environment.GetEnvironmentVariable("CRAFTING_MARGINS_SCREENSHOT_SIZE")?.Split('x') is [var w, var h])
+        {
+            window.Width = int.Parse(w);
+            window.Height = int.Parse(h);
+            Dispatcher.UIThread.RunJobs();
+        }
         Assert.DoesNotContain("went wrong", vm.Status);
         Assert.DoesNotContain("Unsaved", vm.Status);           // nothing is "unsaved" on a fresh start
         Assert.Equal(vm.Services.Settings.ProfitFloor, vm.Settings.ProfitFloor);
@@ -281,6 +288,31 @@ public sealed class UiSmokeTests : IDisposable
         var ad = orders.Columns.Single(c => c.Header as string == "Ad");
         Assert.Equal("AdAttributed", ad.SortMemberPath);
         Shot(window, "16 Orders headings");
+        window.Close();
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task A_table_wider_than_its_space_scrolls_to_its_last_column() => Session.Dispatch(() =>
+    {
+        var (window, vm) = OpenDemo();
+        vm.SelectedTab = MainViewModel.TabPricing;
+        Settle();
+        var grid = window.GetVisualDescendants().OfType<DataGrid>().Single(g => g.Name == "PricingGrid");
+        double Left(Visual v) => v.TranslatePoint(new Avalonia.Point(0, 0), grid)!.Value.X;
+        var bar = grid.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Single(b => b.Name == "PART_VerticalScrollbar");
+        Assert.True(bar.IsVisible);
+
+        // Headings are cut off where the numbers are, not drawn over the scroll bar's space.
+        var headings = grid.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "PART_ColumnHeadersPresenter");
+        Assert.True(headings.ClipToBounds, "The headings run on past the rows");
+        Assert.True(Left(headings) + headings.Bounds.Width <= Left(bar) + 0.5);
+
+        // Scrolled all the way, the last column is clear of the scroll bar.
+        var last = grid.Columns.Where(c => c.IsVisible).OrderBy(c => c.DisplayIndex).Last();
+        // (twice: the columns at the end only get their full width once they've been on screen)
+        for (int i = 0; i < 2; i++) { grid.ScrollIntoView(vm.Pricing.Rows[0], last); Settle(); }
+        var cell = grid.GetVisualDescendants().OfType<DataGridCell>().First(c => DataGridColumn.GetColumnContainingElement(c) == last && c.IsVisible);
+        Assert.True(Left(cell) + cell.Bounds.Width <= Left(bar) + 0.5, $"The last column ends at {Left(cell) + cell.Bounds.Width}, the scroll bar starts at {Left(bar)}");
         window.Close();
     }, CancellationToken.None);
 

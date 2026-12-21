@@ -50,8 +50,8 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Listing" Binding="{Binding Title}" Width="250"/>
-              <DataGridTextColumn Header="Options" Binding="{Binding OptionsText}" Width="250"/>
+              <DataGridTextColumn Header="Listing" Binding="{Binding Title}" Width="240"/>
+              <DataGridTextColumn Header="Options" Binding="{Binding OptionsText}" Width="238"/>
               <DataGridTextColumn Header="Price" Binding="{Binding Price, StringFormat=N2}" CellStyleClasses="num"/>
               <DataGridTemplateColumn CellStyleClasses="num" Header="Worst case" SortMemberPath="WorstCase">
                 <DataGridTemplateColumn.CellTemplate>
