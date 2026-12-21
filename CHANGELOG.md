@@ -2,7 +2,7 @@
 
 What changed in each version, newest first. Versions before the first public release were early test builds.
 
-## Not released yet
+## 0.9.9 (December 21, 2026)
 
 ### Fixed
 - **Restoring a backup could delete that backup first.** Restoring clears out the oldest backups, and it did so before reading the one you picked, so an older one could be gone before it was used. The one you pick is now always kept.
