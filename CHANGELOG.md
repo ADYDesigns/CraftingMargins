@@ -2,6 +2,21 @@
 
 What changed in each version, newest first. Versions before the first public release were early test builds.
 
+## Not released yet
+
+### Fixed
+- **Restoring a backup could delete that backup first.** Restoring clears out the oldest backups, and it did so before reading the one you picked, so an older one could be gone before it was used. The one you pick is now always kept.
+- **Restoring checks the file first.** An empty or damaged file, or one that isn't a Crafting Margins backup, is refused and nothing changes. Before, it replaced your data.
+- **A new backup is checked before older ones are cleared out,** so a damaged or half-written backup never pushes a good one out. With backups set to 0, **Back up now** leaves the backups you already have alone, as Settings says.
+- **Settings and category rules held by another program** (a sync program, for example) are no longer replaced with defaults.
+- **Etsy sync:** an order cancelled on Etsy is removed even if the sync is cut off before it finishes.
+- **Etsy files:** rows with no order or transaction number, quantities that can't be read, and amounts in another currency are refused with a message instead of being saved wrong.
+- **Costs:** a material used in an earlier recipe of a part can't be deleted. Moving a listing's costs to its Etsy number happens completely or not at all. Names starting with -, +, = or @ come back unchanged when you bring your exported costs back in.
+- **Moving the data folder:** a copy that is cut off is no longer mistaken for a complete one.
+
+### Security
+- Requests to Etsy never follow a redirect, so your keys can't be passed on to another address, and the sign-in ignores any answer that isn't for the sign-in you started.
+
 ## 0.9.8 (December 16, 2026)
 
 - **A tidier .NET version for Windows.** Extracting the zip now gives one Crafting Margins folder with just the steps and a Program folder for the app's files. Extract it to `C:\` and make the desktop shortcut once, as the README's "If Windows blocks it" steps show. The shortcut can't come in the zip, because Smart App Control blocks shortcuts downloaded from the internet. If you set up the 0.9.7 .NET version, delete `C:\Crafting Margins`, extract this zip to `C:\`, and replace your shortcut's location with the new line in the README.

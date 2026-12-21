@@ -205,7 +205,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             DataLocation.ForCurrentUser().Write(SameFolder(target, DefaultDataFolder) ? null : target);
             Log.Write($"Data folder is now {target}.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or DatabaseTooNewException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException or DatabaseTooNewException)
         {
             Log.Write("Data folder switch failed: " + ex);
             main.Status = "Couldn't use that folder: " + ex.Message;
@@ -254,7 +254,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             if (file is not null) { s.Settings.LastBackupState = Backups.StateOf(s.Db, s.Paths); s.SaveSettings(); }
             return file;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
         {
             Log.Write("Backup failed: " + ex.Message);
             return null;
@@ -393,7 +393,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Settings.LastApiSync = null;
             s.SaveSettings();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or DatabaseTooNewException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException or DatabaseTooNewException)
         {
             Log.Write("Restore failed: " + ex);
             await main.RefreshAsync("The backup couldn't be restored: " + ex.Message);

@@ -70,9 +70,10 @@ public sealed class EtsyClient
             CallCount++;
             ReadRateHeaders(resp);
 
-            if (resp.StatusCode == HttpStatusCode.TooManyRequests && attempt < 4)
+            // A wait of more than two minutes means the daily limit: stop and say so, rather than appear to hang.
+            var wait = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
+            if (resp.StatusCode == HttpStatusCode.TooManyRequests && attempt < 4 && wait <= TimeSpan.FromMinutes(2))
             {
-                var wait = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
                 Log.Write($"Etsy API rate limit reached; waiting {wait.TotalSeconds:0} s.");
                 await _delay(wait, ct);
                 continue;

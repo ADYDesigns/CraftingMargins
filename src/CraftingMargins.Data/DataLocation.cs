@@ -39,7 +39,7 @@ public sealed class DataLocation(string pointerFile)
     {
         if (folder is null) { if (File.Exists(PointerFile)) File.Delete(PointerFile); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(PointerFile)!);
-        File.WriteAllText(PointerFile, JsonSerializer.Serialize(new Pointer(folder), new JsonSerializerOptions { WriteIndented = true }));
+        SafeFile.WriteAllText(PointerFile, JsonSerializer.Serialize(new Pointer(folder), new JsonSerializerOptions { WriteIndented = true }));
     }
 
     /// <summary>True when <paramref name="folder"/> already holds Crafting Margins data.</summary>
@@ -58,14 +58,19 @@ public sealed class DataLocation(string pointerFile)
         if (dst.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new IOException("The new folder can't be inside the current data folder.");
         Directory.CreateDirectory(dst);
         int n = 0;
-        foreach (var file in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+        // The database goes last.  Its being there is what marks a folder as holding data, so a copy
+        // that is cut off (a full or unplugged drive) is never mistaken for a complete one.
+        var database = Path.GetFileName(((IAppPaths)new FolderAppPaths(src)).DatabaseFile);
+        foreach (var file in Directory.GetFiles(src, "*", SearchOption.AllDirectories).OrderBy(f => Path.GetRelativePath(src, f) == database))
         {
             var rel = Path.GetRelativePath(src, file);
             if (rel.StartsWith("Demo" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
             var target = Path.Combine(dst, rel);
             if (File.Exists(target)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
+            var part = target + ".copying";
+            File.Copy(file, part, overwrite: true);
+            File.Move(part, target);
             n++;
         }
         return n;

@@ -18,7 +18,15 @@ public sealed class EtsyConnection(AppSettings settings, ISecretStore secrets, H
 
     public bool HasKeys => settings.EtsyKeystring.Length > 0 && secrets.Get(SecretName) is { Length: > 0 };
     public bool HasSharedSecret => secrets.Get(SecretName) is { Length: > 0 };
-    public EtsyTokens? Tokens => secrets.Get(TokensName) is { } json ? JsonSerializer.Deserialize<EtsyTokens>(json) : null;
+    public EtsyTokens? Tokens
+    {
+        get
+        {
+            if (secrets.Get(TokensName) is not { } json) return null;
+            try { return JsonSerializer.Deserialize<EtsyTokens>(json); }
+            catch (JsonException) { Log.Write("The saved Etsy connection can't be read; connect again."); return null; }
+        }
+    }
     public bool IsConnected => HasKeys && Tokens is { RefreshToken.Length: > 0 };
 
     /// <summary>Refresh tokens last about 90 days; after that the user has to connect again.</summary>

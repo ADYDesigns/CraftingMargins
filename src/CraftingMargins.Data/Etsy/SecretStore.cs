@@ -44,6 +44,11 @@ public sealed class DpapiSecretStore(string folder) : ISecretStore
             Log.Write($"Secret '{name}' could not be decrypted (different Windows user or PC); it will need to be entered again.");
             return null;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Secret '{name}' could not be read: {ex.Message}");
+            return null;
+        }
     }
 
     public void Set(string name, string value)

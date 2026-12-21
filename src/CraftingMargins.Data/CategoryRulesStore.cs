@@ -14,7 +14,7 @@ public static class CategoryRulesStore
     {
         try
         {
-            return File.Exists(paths.CategoryRulesFile) ? Categorizer.LoadRules(File.ReadAllText(paths.CategoryRulesFile)) : [];
+            return File.Exists(paths.CategoryRulesFile) ? Categorizer.LoadRules(SafeFile.ReadAllText(paths.CategoryRulesFile)) : [];
         }
         catch (Exception ex)
         {
@@ -23,16 +23,34 @@ public static class CategoryRulesStore
         }
     }
 
+    /// <summary>
+    /// The rules, to change and save again.  Unlike <see cref="Load"/> it never answers "none" for a
+    /// file it couldn't read, because saving would then wipe out every rule in it: a file that is
+    /// busy is an error, and one that makes no sense is first kept as categories.json.unreadable.
+    /// </summary>
+    public static List<CategoryRule> LoadForChange(IAppPaths paths)
+    {
+        if (!File.Exists(paths.CategoryRulesFile)) return [];
+        var text = SafeFile.ReadAllText(paths.CategoryRulesFile);
+        try { return Categorizer.LoadRules(text); }
+        catch (System.Text.Json.JsonException ex)
+        {
+            SafeFile.KeepUnreadable(paths.CategoryRulesFile);
+            Log.Write($"categories.json could not be read; it was kept as categories.json.unreadable: {ex.Message}");
+            return [];
+        }
+    }
+
     public static void Save(IAppPaths paths, IEnumerable<CategoryRule> rules)
     {
         Directory.CreateDirectory(paths.DataFolder);
-        File.WriteAllText(paths.CategoryRulesFile, Categorizer.SaveRules(rules));
+        SafeFile.WriteAllText(paths.CategoryRulesFile, Categorizer.SaveRules(rules));
     }
 
     /// <summary>Adds a rule for an exact statement Type + Title.</summary>
     public static void Add(IAppPaths paths, string type, string title, string category)
     {
-        var rules = Load(paths);
+        var rules = LoadForChange(paths);
         rules.RemoveAll(r => r.Type == type && r.TitleContains == title);
         rules.Insert(0, new CategoryRule(type, title, category, "Added from Needs Attention"));
         Save(paths, rules);

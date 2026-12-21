@@ -71,7 +71,7 @@ public static partial class EtsyText
     {
         if (text is null) return null;
         var m = FirstIntRegex().Match(text);
-        return m.Success ? int.Parse(m.Value, CultureInfo.InvariantCulture) : null;
+        return m.Success && int.TryParse(m.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;   // too long to be a count: no number
     }
 
     [GeneratedRegex(@"\d+")]

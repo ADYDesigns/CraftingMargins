@@ -99,7 +99,7 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
         // (the daily request limit, a dropped connection) what was fetched is kept and the next
         // sync carries on from there instead of starting again.
         receipts = [.. receipts.OrderBy(r => r.UpdatedTimestamp)];
-        int savedOrders = 0, savedItems = 0;
+        int savedOrders = 0, savedItems = 0, removedOrders = 0;
         var itemsByOrder = existingItems.Values.ToLookup(i => i.OrderId);
         void Save(long watermark)
         {
@@ -113,6 +113,10 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
             savedItems += items.Count;
             orders.Clear();
             items.Clear();
+            // Before the watermark moves past them: a sync cut off later would never hear of these cancellations again.
+            db.DeleteOrders(cancelled);
+            removedOrders += cancelled.Count;
+            cancelled.Clear();
             if (watermark > 0) settings.ReceiptsModifiedSince = Math.Max(settings.ReceiptsModifiedSince, watermark);
         }
 
@@ -124,7 +128,6 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
             if (client.RemainingToday is <= 5)
             {
                 Save(r.UpdatedTimestamp - 1);
-                if (cancelled.Count > 0) db.DeleteOrders(cancelled);
                 throw new EtsyApiException($"Etsy's daily request limit is nearly used up. {savedOrders} order(s) were saved; sync again tomorrow to fetch the rest.");
             }
             var id = r.ReceiptId.ToString(CultureInfo.InvariantCulture);
@@ -169,8 +172,7 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
             }
         }
         Save(receipts.Count > 0 ? receipts.Max(r => r.UpdatedTimestamp) : 0);
-        if (cancelled.Count > 0) db.DeleteOrders(cancelled);
-        return (savedOrders, cancelled.Count, savedItems);
+        return (savedOrders, removedOrders, savedItems);
     }
 
     private async Task<int> SyncListingsAsync(long shop, IProgress<string>? progress, CancellationToken ct)

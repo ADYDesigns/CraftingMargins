@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using CraftingMargins.App;
 using CraftingMargins.App.ViewModels;
 using CraftingMargins.App.Views;
+using CraftingMargins.Core;
 using CraftingMargins.Data;
 
 namespace CraftingMargins.Tests;
@@ -347,6 +348,22 @@ public sealed class UiSmokeTests : IDisposable
         return (vm, file);
     }
 
+    [Fact]
+    public Task A_material_in_an_earlier_recipe_of_a_part_cannot_be_deleted() => Ui(async () =>
+    {
+        var (vm, _) = OpenEmptyShop();
+        var db = vm.Services.Db;
+        db.SaveMaterials([new Material { Name = "Old resin", Prices = [new(new DateOnly(2026, 1, 1), 1m)] }, new Material { Name = "New resin", Prices = [new(new DateOnly(2026, 1, 1), 1m)] }]);
+        long Id(string name) => db.LoadMaterials().Single(m => m.Name == name).Id;
+        db.SaveParts([new Part { Name = "Lamp", Versions = [new(new DateOnly(2026, 1, 1), [new(Id("Old resin"), 5)], 0, 0), new(new DateOnly(2026, 6, 1), [new(Id("New resin"), 5)], 0, 0)] }]);
+        await vm.RefreshAsync("");
+
+        vm.Products.SelectedMaterial = vm.Products.Materials.Single(m => m.Name == "Old resin");
+        vm.Products.DeleteMaterialCommand.Execute(null);
+
+        Assert.Equal(2, vm.Products.Materials.Count);
+        Assert.Contains("Lamp", vm.Status);
+    }, CancellationToken.None);
     [Fact]
     public Task A_dropped_listings_file_says_listings_come_from_the_sync_while_connected() => Ui(async () =>
     {

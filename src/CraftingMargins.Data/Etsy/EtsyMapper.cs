@@ -115,7 +115,8 @@ public static class EtsyMapper
             if (offer is null) continue;
             var options = p.PropertyValues
                 .Where(v => !string.IsNullOrWhiteSpace(v.PropertyName))
-                .ToDictionary(v => EtsyText.Clean(v.PropertyName), v => string.Join(", ", v.Values.Select(EtsyText.Clean)));
+                .GroupBy(v => EtsyText.Clean(v.PropertyName))       // the same name twice must not stop the whole sync
+                .ToDictionary(g => g.Key, g => string.Join(", ", g.SelectMany(v => v.Values).Select(EtsyText.Clean)));
             listing.Offerings.Add(new ListingOffering(options, V(offer.Price), offer.Quantity, offer.IsEnabled));
         }
         return listing;

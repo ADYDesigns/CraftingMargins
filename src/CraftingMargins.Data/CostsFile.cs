@@ -93,7 +93,7 @@ public static class CostsFile
 
     // ---------------------------------------------------------------- import
 
-    private static string Get(CsvReader csv, string col) => csv.TryGetField<string>(col, out var v) ? (v ?? "").Trim() : "";
+    private static string Get(CsvReader csv, string col) => csv.TryGetField<string>(col, out var v) ? Data.Export.WithoutFormulaGuard((v ?? "").Trim()) : "";
 
     /// <summary>A number as the export writes it (1234.5); a spreadsheet may have added a currency sign or thousands commas.</summary>
     private static decimal Number(CsvReader csv, string col, int row)

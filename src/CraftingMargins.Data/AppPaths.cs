@@ -132,24 +132,26 @@ public sealed class AppSettings
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
     };
 
+    /// <summary>
+    /// Reads settings.json (defaults if there is none).  A file that another program is holding is an
+    /// error, not "no settings": the app would otherwise carry on with defaults and save them over it.
+    /// </summary>
     public static AppSettings Load(IAppPaths paths)
     {
+        if (!File.Exists(paths.SettingsFile)) return new AppSettings();
+        var text = SafeFile.ReadAllText(paths.SettingsFile);
         try
         {
-            if (File.Exists(paths.SettingsFile))
-            {
-                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.SettingsFile), Opts) ?? new();
-                s.BackupsToKeep = Math.Clamp(s.BackupsToKeep, 0, MaxBackupsToKeep);   // earlier versions allowed up to 100
-                return s;
-            }
+            var s = JsonSerializer.Deserialize<AppSettings>(text, Opts) ?? new();
+            s.BackupsToKeep = Math.Clamp(s.BackupsToKeep, 0, MaxBackupsToKeep);   // earlier versions allowed up to 100
+            return s;
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
             Log.Write($"settings.json could not be read, using defaults: {ex.Message}");
-            // Keep the unreadable file so nothing in it is lost when the defaults are saved over it.
-            try { File.Copy(paths.SettingsFile, paths.SettingsFile + ".unreadable", overwrite: true); } catch { /* best effort */ }
+            SafeFile.KeepUnreadable(paths.SettingsFile);   // so nothing in it is lost when the defaults are saved over it
+            return new AppSettings();
         }
-        return new AppSettings();
     }
 
     /// <summary>
@@ -165,10 +167,10 @@ public sealed class AppSettings
             ShopName = old.ShopName;
             ProfitFloor = old.ProfitFloor;
             UseWeightsAtSaleDate = old.UseWeightsAtSaleDate;
-            IgnoredVariationNames = old.IgnoredVariationNames;
-            KeptVariationNames = old.KeptVariationNames;
+            IgnoredVariationNames = old.IgnoredVariationNames ?? IgnoredVariationNames;
+            KeptVariationNames = old.KeptVariationNames ?? KeptVariationNames;
             SuppliesBasis = old.SuppliesBasis;
-            Form1099K = old.Form1099K;
+            Form1099K = old.Form1099K ?? Form1099K;
             UseApiLedger = old.UseApiLedger;
             return true;
         }
@@ -182,9 +184,7 @@ public sealed class AppSettings
     public void Save(IAppPaths paths)
     {
         Directory.CreateDirectory(paths.DataFolder);
-        var tmp = paths.SettingsFile + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Opts));
-        File.Move(tmp, paths.SettingsFile, overwrite: true);
+        SafeFile.WriteAllText(paths.SettingsFile, JsonSerializer.Serialize(this, Opts));
     }
 }
 

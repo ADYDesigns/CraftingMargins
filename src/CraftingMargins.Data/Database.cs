@@ -21,9 +21,8 @@ public sealed class Database
     /// 2, 3 and 4 while the layout was still changing; databases from those builds are not
     /// read (they are refused as "newer"), and their data is imported again from Etsy.
     ///
-    /// It stays 1 until the repository is public and the first version is released; until then
-    /// the layout may change freely without raising the number or writing an upgrade.
-    /// AFTER that, raise it once in the next release that changes a table or column (however
+    /// Schema 1 is published and people have data in it, so the layout can't simply be edited:
+    /// raise the number once in the next release that changes a table or column (however
     /// many changes that release has; a release with none keeps the number), and every
     /// change must come with a step in <see cref="CreateSchema"/> that brings each earlier
     /// published schema up to the new one without losing data, and a test that upgrades a
@@ -89,11 +88,13 @@ public sealed class Database
     public SqliteConnection Open()
     {
         var c = new SqliteConnection(_connectionString);
-        c.Open();
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = "PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON;";
-        cmd.ExecuteNonQuery();
-        return c;
+        try
+        {
+            c.Open();
+            Exec(c, null, "PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON;");
+            return c;
+        }
+        catch { c.Dispose(); throw; }   // a damaged file: let go of it, so a backup can take its place
     }
 
     private void CreateSchema()
@@ -150,9 +151,9 @@ public sealed class Database
               Id INTEGER PRIMARY KEY, ShopId TEXT NOT NULL, Date TEXT NOT NULL, Amount TEXT NOT NULL,
               Category TEXT NOT NULL, Vendor TEXT NOT NULL, Note TEXT NOT NULL);
             """);
-        // Schema 1 is the layout above.  There are no upgrade steps yet because nothing has been
-        // published.  The first change after publishing goes here: check the stored schema number
-        // and bring that layout up to the new one (see the note on SchemaVersion).
+        // Schema 1, the published layout, is the one above.  There are no upgrade steps yet because
+        // it hasn't changed since.  The first change goes here: check the stored schema number and
+        // bring that layout up to the new one (see the note on SchemaVersion).
         Exec(c, null, $"PRAGMA user_version = {SchemaVersion};");
     }
 
@@ -530,8 +531,16 @@ public sealed class Database
 
     public void SaveRules(List<MappingRule> items)
     {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        WriteRules(c, tx, items);
+        tx.Commit();
+    }
+
+    private void WriteRules(SqliteConnection conn, SqliteTransaction trans, List<MappingRule> items)
+    {
         AssignIds(items, r => r.Id, (r, id) => r.Id = id);
-        SaveAll("MappingRules", items, (c, tx, r) => Exec(c, tx, "INSERT INTO MappingRules VALUES($id,$s,$l,$n,$c,$p,$f,$o)",
+        ReplaceAll(conn, trans, "MappingRules", items, (c, tx, r) => Exec(c, tx, "INSERT INTO MappingRules VALUES($id,$s,$l,$n,$c,$p,$f,$o)",
             ("$id", r.Id), ("$s", ShopId), ("$l", r.ListingId), ("$n", r.Name), ("$c", J(r.Conditions)), ("$p", J(r.Parts)),
             ("$f", M(r.FixedCost)), ("$o", r.SortOrder)));
     }
@@ -548,8 +557,16 @@ public sealed class Database
 
     public void SaveAliases(List<VariationAlias> items)
     {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        WriteAliases(c, tx, items);
+        tx.Commit();
+    }
+
+    private void WriteAliases(SqliteConnection conn, SqliteTransaction trans, List<VariationAlias> items)
+    {
         AssignIds(items, a => a.Id, (a, id) => a.Id = id);
-        SaveAll("VariationAliases", items, (c, tx, a) => Exec(c, tx, "INSERT INTO VariationAliases VALUES($id,$s,$l,$v,$o,$n)",
+        ReplaceAll(conn, trans, "VariationAliases", items, (c, tx, a) => Exec(c, tx, "INSERT INTO VariationAliases VALUES($id,$s,$l,$v,$o,$n)",
             ("$id", a.Id), ("$s", ShopId), ("$l", a.ListingId), ("$v", a.VariationName), ("$o", a.OldValue), ("$n", a.NewValue)));
     }
 
@@ -639,11 +656,16 @@ public sealed class Database
             if (packaging.Remove(from, out var p)) packaging.TryAdd(to, p);
             if (free.Remove(from)) free.Add(to);
         }
-        SaveRules(rules);
-        SaveAliases(aliases);
-        SaveListingPackaging(packaging);
-        SaveZeroCostListings(free);
-        SaveIgnoredGoals([.. LoadIgnoredGoals().Select(g => doing.TryGetValue(g.ListingId, out var id) ? g with { ListingId = id } : g)]);
+        List<IgnoredGoal> goals = [.. LoadIgnoredGoals().Select(g => doing.TryGetValue(g.ListingId, out var id) ? g with { ListingId = id } : g)];
+        // All of it or none of it: a listing's rules under one number and its packaging under another would be hard to spot.
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        WriteRules(c, tx, rules);
+        WriteAliases(c, tx, aliases);
+        WriteDated(c, tx, "listingPackaging", packaging);
+        WriteDated(c, tx, "zeroCostListings", free.Order().ToList());
+        WriteDated(c, tx, "ignoredGoals", goals);
+        tx.Commit();
         return doing.Count;
     }
 
@@ -662,8 +684,11 @@ public sealed class Database
     private void SaveDated<T>(string kind, T value)
     {
         using var c = Open();
-        Exec(c, null, "INSERT OR REPLACE INTO DatedSettings VALUES($s,$k,$j)", ("$s", ShopId), ("$k", kind), ("$j", J(value)));
+        WriteDated(c, null, kind, value);
     }
+
+    private void WriteDated<T>(SqliteConnection c, SqliteTransaction? tx, string kind, T value) =>
+        Exec(c, tx, "INSERT OR REPLACE INTO DatedSettings VALUES($s,$k,$j)", ("$s", ShopId), ("$k", kind), ("$j", J(value)));
 
     private static void AssignIds<T>(List<T> items, Func<T, long> get, Action<T, long> set)
     {
@@ -675,9 +700,14 @@ public sealed class Database
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
+        ReplaceAll(c, tx, table, items, insert);
+        tx.Commit();
+    }
+
+    private void ReplaceAll<T>(SqliteConnection c, SqliteTransaction tx, string table, List<T> items, Action<SqliteConnection, SqliteTransaction, T> insert)
+    {
         Exec(c, tx, $"DELETE FROM {table} WHERE ShopId=$s", ("$s", ShopId));
         foreach (var i in items) insert(c, tx, i);
-        tx.Commit();
     }
 
     /// <summary>Loads everything the reports need.</summary>

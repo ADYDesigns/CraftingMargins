@@ -150,7 +150,7 @@ public sealed partial class EtsyApiViewModel(MainViewModel main) : ObservableObj
         }
         main.Status = "Waiting for you to approve on Etsy in your browser…";
         string url;
-        try { url = await LoopbackListener.WaitForCallbackAsync(_pending.RedirectUri, ct); }
+        try { url = await LoopbackListener.WaitForCallbackAsync(_pending.RedirectUri, ct, _pending.State); }
         catch (OperationCanceledException)
         {
             // Cancelled or finished by pasting: nothing to say.  Timed out: say so, and leave the paste box open.
@@ -367,7 +367,7 @@ public sealed partial class EtsyApiViewModel(MainViewModel main) : ObservableObj
     private async Task ApplyRules()
     {
         if (_lastCompare is not { ProposedRules.Count: > 0 } r) return;
-        var rules = CategoryRulesStore.Load(S.Paths);
+        var rules = CategoryRulesStore.LoadForChange(S.Paths);
         foreach (var p in r.ProposedRules)
         {
             rules.RemoveAll(x => x.Type == p.Type && x.TitleContains == p.TitleContains);

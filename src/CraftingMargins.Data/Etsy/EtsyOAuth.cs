@@ -157,7 +157,8 @@ public static class LoopbackListener
     public static bool CanListen(string redirectUri) =>
         Uri.TryCreate(redirectUri, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttp && u.IsLoopback;
 
-    public static async Task<string> WaitForCallbackAsync(string redirectUri, CancellationToken ct)
+    /// <param name="state">This sign-in's state.  An answer carrying another one isn't Etsy's answer to it, so it's ignored and the wait goes on.</param>
+    public static async Task<string> WaitForCallbackAsync(string redirectUri, CancellationToken ct, string? state = null)
     {
         var u = new Uri(redirectUri);
         using var listener = new HttpListener();
@@ -174,7 +175,8 @@ public static class LoopbackListener
 
             var url = ctx.Request.Url?.ToString() ?? "";
             var cb = EtsyOAuth.ParseCallback(url);
-            var done = cb.Code is not null || cb.Error is not null;
+            var ours = state is null || cb.State == state || (cb.State is null && cb.Error is not null);
+            var done = ours && (cb.Code is not null || cb.Error is not null);
             var html = done
                 ? "<html><body style=\"font-family:sans-serif;margin:40px\"><h2>Crafting Margins</h2><p>You can close this tab and go back to the app.</p></body></html>"
                 : "<html><body>Waiting for Etsy…</body></html>";

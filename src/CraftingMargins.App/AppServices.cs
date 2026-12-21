@@ -26,8 +26,11 @@ public sealed class AppServices
     public ISecretStore Secrets { get; }
     public EtsyConnection Etsy { get; }
 
-    /// <summary>One HttpClient for the app's lifetime (the Etsy API is the only thing it talks to).</summary>
-    public static readonly HttpClient Http = CreateHttp();
+    /// <summary>For the update check on GitHub.</summary>
+    public static readonly HttpClient Http = CreateHttp(followRedirects: true);
+
+    /// <summary>For Etsy only.  It never follows a redirect, so the keys and tokens it sends can't be passed on to another address.</summary>
+    private static readonly HttpClient EtsyHttp = CreateHttp(followRedirects: false);
 
     /// <summary>The made-up demo shop: its own folder, no Etsy API, no backups, no update check.</summary>
     public bool IsDemo { get; }
@@ -44,7 +47,7 @@ public sealed class AppServices
             : OperatingSystem.IsWindows() ? new DpapiSecretStore(paths.SecretsFolder)
             : OperatingSystem.IsMacOS() ? new MacKeychainSecretStore(Path.GetFullPath(paths.DataFolder))
             : new MemorySecretStore();
-        Etsy = new EtsyConnection(Settings, Secrets, Http);
+        Etsy = new EtsyConnection(Settings, Secrets, EtsyHttp);
     }
 
     /// <summary>How the Etsy shared secret is protected on this system, for messages.</summary>
@@ -70,9 +73,9 @@ public sealed class AppServices
         return demo;
     }
 
-    private static HttpClient CreateHttp()
+    private static HttpClient CreateHttp(bool followRedirects)
     {
-        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        var h = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = followRedirects, PooledConnectionLifetime = TimeSpan.FromMinutes(15) }) { Timeout = TimeSpan.FromSeconds(60) };
         h.DefaultRequestHeaders.UserAgent.ParseAdd($"CraftingMargins/{Version}");
         return h;
     }

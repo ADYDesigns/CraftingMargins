@@ -49,6 +49,11 @@ public static class Export
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));   // BOM so Excel reads it as UTF-8
     }
 
+    private static bool StartsLikeFormula(string s) => s.Length > 0 && "=+-@\t\r".Contains(s[0]);
+
+    /// <summary>Takes off the ' that <see cref="WriteCsv"/> put in front of such text, when the app reads its own file back.</summary>
+    internal static string WithoutFormulaGuard(string s) => s.Length > 1 && s[0] == '\'' && StartsLikeFormula(s[1..]) ? s[1..] : s;
+
     private static string CsvCell(object? v)
     {
         var s = v switch
@@ -60,8 +65,8 @@ public static class Export
             int i => i.ToString(CultureInfo.InvariantCulture),
             _ => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "",
         };
-        // Quote when needed; a leading = + - @ is prefixed so a spreadsheet never runs it as a formula.
-        if (v is string && s.Length > 0 && "=+-@".Contains(s[0])) s = "'" + s;
+        // Quote when needed; text starting like a formula is prefixed so a spreadsheet never runs it as one.
+        if (v is string && StartsLikeFormula(s)) s = "'" + s;
         return s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
     }
 

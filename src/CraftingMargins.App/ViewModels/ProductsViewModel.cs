@@ -667,6 +667,9 @@ public sealed partial class ProductsViewModel : ObservableObject
     {
         if (SelectedMaterial is not { } m) return;
         if (Parts.FirstOrDefault(p => p.Lines.Any(l => l.Material == m.Name)) is { } user) { main.Status = $"{m.Name} is used by the part \"{user.Name}\"; take it out of that part first."; return; }
+        // Recipes as saved, earlier ones included: sales before a recipe changed can still be costed with the old one.
+        if (m.Model.Id != 0 && main.Services.Db.LoadParts().FirstOrDefault(p => p.Versions.Any(v => v.Lines.Any(l => l.MaterialId == m.Model.Id))) is { } saved)
+        { main.Status = $"{m.Name} is in a saved recipe of the part \"{saved.Name}\" (its current one or an earlier one), so it has to stay for those sales to be costed."; return; }
         Materials.Remove(m);
     }
 
@@ -727,7 +730,7 @@ public sealed partial class ProductsViewModel : ObservableObject
     private void DeletePart()
     {
         if (SelectedPart is not { } p) return;
-        if (_allRules.Any(r => r.Parts.Any(x => x.PartId == p.Model.Id && p.Model.Id != 0))) { main.Status = $"{p.Name} is used by a cost rule; remove it there first."; return; }
+        if (p.Model.Id != 0 && _allRules.Concat(main.Services.Db.LoadRules()).Any(r => r.Parts.Any(x => x.PartId == p.Model.Id))) { main.Status = $"{p.Name} is used by a cost rule; remove it there and save the rules first."; return; }
         Parts.Remove(p);
     }
 
@@ -841,7 +844,7 @@ public sealed partial class ProductsViewModel : ObservableObject
         try
         {
             CraftingMargins.Data.CostsWorkbook.Write(main.Services.Db, path);
-            main.Services.Settings.LastExportFolder = Path.GetDirectoryName(path);
+            main.Services.Settings.LastExportFolder = Path.GetDirectoryName(path) ?? "";
             main.Services.SaveSettings();
             main.Status = $"Saved {Path.GetFileName(path)}. Fill it in with Excel (the first sheet says how), save it, then drop it on the Home tab.";
         }

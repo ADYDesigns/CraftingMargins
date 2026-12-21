@@ -118,8 +118,23 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
 
     private static decimal? MoneyOrNull(string text) => string.IsNullOrWhiteSpace(text) ? null : Money.Parse(text);
 
-    private static int ParseInt(string text) =>
-        int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+    /// <summary>A whole number; blank is 0.  Anything else is an error, not a quiet 0 that would leave the units and their cost out.</summary>
+    private static int ParseInt(CsvReader csv, string col)
+    {
+        var text = Get(csv, col);
+        if (text.Length == 0) return 0;
+        return int.TryParse(text, NumberStyles.Integer | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var n) ? n
+            : throw new FormatException($"\"{text}\" in the column \"{col}\" isn't a whole number. Nothing from this file was saved.");
+    }
+
+    /// <summary>The number a row is stored under.  Rows without one would overwrite each other.</summary>
+    private static string Required(CsvReader csv, string col) =>
+        Get(csv, col) is { Length: > 0 } id ? id : throw new FormatException($"A row has no {col}. Nothing from this file was saved.");
+
+    /// <summary>The app adds everything up in US dollars, so amounts in another currency are refused, not mixed in.</summary>
+    private static string UsDollars(CsvReader csv) =>
+        Get(csv, "Currency") is not { Length: > 0 } cur || cur.Equals("USD", StringComparison.OrdinalIgnoreCase) ? "USD"
+            : throw new FormatException($"This file has amounts in {cur}, and this version works in US dollars only. Nothing from it was saved.");
 
     private ImportResult ImportStatement(CsvReader csv, string name)
     {
@@ -132,7 +147,7 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
                 Type = Get(csv, "Type"),
                 Title = Get(csv, "Title"),
                 Info = Get(csv, "Info"),
-                Currency = Get(csv, "Currency") is { Length: > 0 } cur ? cur : "USD",
+                Currency = UsDollars(csv),
                 Amount = Money.Parse(Get(csv, "Amount")),
                 FeesAndTaxes = Money.Parse(Get(csv, "Fees & Taxes")),
                 Net = Money.Parse(Get(csv, "Net")),
@@ -191,11 +206,11 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
         {
             orders.Add(new Order
             {
-                OrderId = Get(csv, "Order ID"),
+                OrderId = Required(csv, "Order ID"),
                 SaleDate = ParseDate(Get(csv, "Sale Date")),
                 DateShipped = ParseDateOrNull(Get(csv, "Date Shipped")),
-                NumberOfItems = ParseInt(Get(csv, "Number of Items")),
-                Currency = Get(csv, "Currency") is { Length: > 0 } cur ? cur : "USD",
+                NumberOfItems = ParseInt(csv, "Number of Items"),
+                Currency = UsDollars(csv),
                 OrderValue = Money.Parse(Get(csv, "Order Value")),
                 DiscountAmount = Money.Parse(Get(csv, "Discount Amount")),
                 ShippingDiscount = Money.Parse(Get(csv, "Shipping Discount")),
@@ -251,19 +266,19 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
         {
             items.Add(new OrderItem
             {
-                TransactionId = Get(csv, "Transaction ID"),
-                OrderId = Get(csv, "Order ID"),
+                TransactionId = Required(csv, "Transaction ID"),
+                OrderId = Required(csv, "Order ID"),
                 ListingId = Get(csv, "Listing ID"),
                 SaleDate = ParseDate(Get(csv, "Sale Date")),
                 DateShipped = ParseDateOrNull(Get(csv, "Date Shipped")),
                 ItemName = Get(csv, "Item Name"),
-                Quantity = ParseInt(Get(csv, "Quantity")),
+                Quantity = ParseInt(csv, "Quantity"),
                 Price = Money.Parse(Get(csv, "Price")),
                 DiscountAmount = Money.Parse(Get(csv, "Discount Amount")),
                 ShippingDiscount = Money.Parse(Get(csv, "Shipping Discount")),
                 OrderShipping = Money.Parse(Get(csv, "Order Shipping")),
                 ItemTotal = Money.Parse(Get(csv, "Item Total")),
-                Currency = Get(csv, "Currency") is { Length: > 0 } cur ? cur : "USD",
+                Currency = UsDollars(csv),
                 Variations = Get(csv, "Variations"),     // as written; read below, once every row is known
                 Sku = Get(csv, "SKU"),
                 CouponCode = Get(csv, "Coupon Code"),
@@ -288,7 +303,7 @@ public sealed partial class CsvImporter(Database db, AppSettings settings, Categ
             {
                 Title = Get(csv, "TITLE"),
                 Price = Money.Parse(Get(csv, "PRICE")),
-                Quantity = ParseInt(Get(csv, "QUANTITY")),
+                Quantity = ParseInt(csv, "QUANTITY"),
                 Sku = Get(csv, "SKU"),
                 Materials = Get(csv, "MATERIALS"),
             };
