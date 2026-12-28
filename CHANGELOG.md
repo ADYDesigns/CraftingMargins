@@ -2,7 +2,7 @@
 
 What changed in each version, newest first. Versions before the first public release were early test builds.
 
-## Not released yet
+## 1.0.0 (December 28, 2026)
 
 - **Cancelled orders are kept.** A cancelled order used to disappear, and the label you paid for could end up on other orders. It now stays on the Orders page, marked as cancelled, with what it cost you: the label, the packaging and, if the item is gone, what it cost to make. An order you refunded in full works the same way. Neither counts as a sale, so your order counts, averages and prices leave them out. Etsy doesn't say what happened to the item, so the app goes by whether a label was paid for, and you can change it on the order.
 - **Your data is updated to a new layout** the first time you open this version, after a backup is made. Older versions can't open it after that. The next Etsy sync brings back the cancelled orders earlier versions removed.

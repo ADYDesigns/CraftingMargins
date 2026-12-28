@@ -6,13 +6,13 @@ A free, open-source desktop app for Windows and macOS that shows Etsy sellers wh
 
 > The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.
 
-**Version 0.9.6.** [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+**Version 1.0.0.** [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## What it does
 
 - **Home**: profit this year and this month, a self-test that checks every month adds up to the penny, how many options are below your profit goal, profit by month for the last 12 months, and where this year's money went. **Suggestions** point out what your numbers show: options below your goal (with the price that fixes each), free shipping that costs you the label, how Offsite Ads orders compare with the rest, which listings earn the most per hour of making time, and how discounted orders compare with full-price ones.
 - **Monthly P&L**: every Etsy money movement, month by month.
-- **Orders**: what each order really earned, line by line. **Sales outside Etsy** (craft fairs, direct sales) can be added by hand and count everywhere.
+- **Orders**: what each order really earned, line by line. Cancelled and refunded orders stay in the list with what they cost you. **Sales outside Etsy** (craft fairs, direct sales) can be added by hand and count everywhere.
 - **Reports**: sales by product, Offsite Ads vs organic, shipping charged vs label cost, year over year, and discounted orders. Export to Excel.
 - **Pricing**: what one unit of every option earns at today's price, with the lowest price that meets your profit goal; a *planned sale* view at a percent off; and a *price calculator* for a product you haven't listed yet. An option you sell below your goal on purpose can be left out of the warnings (right-click it, **Ignore profit goal**).
 - **Products & Costs**: what goes into each thing you make, and which listing uses what.
