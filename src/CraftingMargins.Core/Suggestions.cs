@@ -127,7 +127,7 @@ public static class Suggestions
     // 8. Discounted orders against full-price ones, this year.
     public static Suggestion? Discounts(IReadOnlyList<OrderProfit> orders, decimal goal, DateOnly today)
     {
-        var year = orders.Where(o => o.OnStatement && !o.IsOther && o.SaleDate.Year == today.Year).ToList();
+        var year = orders.Where(o => o.OnStatement && !o.IsOther && !o.IsVoided && o.SaleDate.Year == today.Year).ToList();
         var disc = year.Where(DiscountReport.IsDiscounted).ToList();
         var full = year.Where(o => !DiscountReport.IsDiscounted(o)).ToList();
         if (disc.Count < 3 || full.Count < 3) return null;

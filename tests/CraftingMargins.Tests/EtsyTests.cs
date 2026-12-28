@@ -403,7 +403,7 @@ public sealed class EtsyTests : IDisposable
     // ---------- whole sync ----------
 
     [Fact]
-    public async Task Sync_fills_orders_listings_and_ledger_and_removes_cancelled_orders()
+    public async Task Sync_fills_orders_listings_and_ledger_and_marks_cancelled_orders()
     {
         var settings = new AppSettings { EtsyShopId = 555, ApiSyncFrom = "2026-10-01", UseApiLedger = true };
         _db.UpsertOrders([new Order { OrderId = "1002", SaleDate = new DateOnly(2026, 10, 1), ShippingDiscount = 1.5m }]);
@@ -428,12 +428,13 @@ public sealed class EtsyTests : IDisposable
         var result = await new EtsySync(Client(fake), _db, settings, Utc).SyncAsync();
 
         var orders = _db.LoadOrders().ToDictionary(o => o.OrderId);
-        Assert.Equal(["1001", "1002"], orders.Keys.Order());
+        Assert.Equal(["1001", "1002", "1003"], orders.Keys.Order());
+        Assert.True(orders["1003"].IsCancelled);
         Assert.Equal(1.34m, orders["1001"].CardProcessingFees);
         Assert.Equal(1.5m, orders["1002"].ShippingDiscount);        // kept from the CSV
         Assert.Null(orders["1002"].DateShipped);
         Assert.Equal(1, result.Cancelled);
-        Assert.Equal(2, _db.LoadItems().Count);
+        Assert.Equal(3, _db.LoadItems().Count);
         Assert.Equal("777", _db.LoadListings().Single().ListingId);
         Assert.Contains("2026-10", result.ApiMonths);
         Assert.Equal(36.22m, _db.LoadStatement().Single().Net);

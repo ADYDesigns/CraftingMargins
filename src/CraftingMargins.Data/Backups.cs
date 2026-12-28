@@ -49,6 +49,19 @@ public static class Backups
         return file;
     }
 
+    /// <summary>
+    /// Before a new version changes the layout of existing data, a backup of it as it was.
+    /// Older backups aren't cleared out for it.  If it can't be made, the data isn't touched.
+    /// Returns the file written, or null if the data needs no change.
+    /// </summary>
+    public static string? MakeBackupBeforeUpdate(string databaseFile, string folder, IAppPaths? paths = null)
+    {
+        var found = Database.StoredSchemaVersion(databaseFile);
+        if (found == 0 || found >= Database.SchemaVersion) return null;
+        Directory.CreateDirectory(folder);
+        return Write(Database.AsItIs(databaseFile), folder, DateTime.Now, paths);
+    }
+
     public static string? MakeBackup(Database db, string folder, int keep, DateTime? now = null, IAppPaths? paths = null)
     {
         if (!File.Exists(db.FilePath)) return null;

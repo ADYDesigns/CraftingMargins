@@ -118,6 +118,8 @@ public static class PnLBuilder
 
         // Costs Etsy doesn't take: by sale date, only up to the last statement date loaded
         // (sales outside Etsy: always).
+        // Cancelled and fully refunded orders aren't sales, but what was spent on them still counts.
+        var voids = VoidedOrders.Find(data);
         var cutoff = data.CostCutoff;
         {
             foreach (var item in data.Items.Where(i => other.Contains(i.OrderId) || (cutoff is not null && i.SaleDate <= cutoff)))
@@ -125,8 +127,12 @@ public static class PnLBuilder
                 var key = item.SaleDate.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
                 if (!months.ContainsKey(key)) continue;
                 var m = months[key];
+                var voided = voids.GetValueOrDefault(item.OrderId);
+                if (voided is null or { PackagingUsed: true })
+                    m.Packaging -= data.Costs.PackagingPerUnit(item.ListingId, item.SaleDate) * item.Quantity;
+                if (voided is { ItemLost: false }) continue;
                 var c = data.Costs.CostOf(item.ListingId, item.Variations, item.Quantity, item.SaleDate);
-                m.Units += item.Quantity;
+                if (voided is null) m.Units += item.Quantity;
                 if (!c.Mapped) m.UnmappedLines++;
                 m.Material -= c.Material;
                 m.Waste -= c.Waste;
@@ -134,15 +140,15 @@ public static class PnLBuilder
                 m.MachineCost -= c.MachineCost;
                 m.OwnCost -= c.OwnCost;
                 m.FixedCosts -= c.Fixed;
-                m.Packaging -= data.Costs.PackagingPerUnit(item.ListingId, item.SaleDate) * item.Quantity;
             }
             foreach (var order in data.Orders.Where(o => o.IsOther || (cutoff is not null && o.SaleDate <= cutoff)))
             {
                 var key = order.SaleDate.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
                 if (!months.ContainsKey(key)) continue;
                 var m = months[key];
-                m.Orders++;
-                m.Packaging -= data.Costs.SettingsAt(order.SaleDate).PackagingPerOrder;
+                var voided = voids.GetValueOrDefault(order.OrderId);
+                if (voided is null) m.Orders++;
+                if (voided is null or { PackagingUsed: true }) m.Packaging -= data.Costs.SettingsAt(order.SaleDate).PackagingPerOrder;
                 m.ExtraShipping -= order.ExtraShippingCost;
             }
         }
@@ -178,6 +184,7 @@ public static class PnLBuilder
                 m.Issues.Add(new(m.Month, false, $"Order #{g.Key} is on the statement but not in the order export (import a newer EtsySoldOrders file)"));
                 continue;
             }
+            if (order.IsCancelled) continue;   // Etsy gave the fee back; there is nothing left to compare
             var hasRefund = g.Any(s => data.Categorizer.Categorize(s) == Category.Refunds);
             var processing = -g.Where(s => data.Categorizer.Categorize(s) == Category.ProcessingFees).Sum(s => s.Net);
             var expected = hasRefund ? order.AdjustedCardProcessingFees ?? order.CardProcessingFees : order.CardProcessingFees;
@@ -224,6 +231,14 @@ public sealed class OrderProfit
     public string Channel { get; set; } = "Etsy";
     public bool IsOther => Channel != "Etsy";
 
+    /// <summary>Set when the order was cancelled or fully refunded: not a sale, only what it still cost.</summary>
+    public VoidedOrder? Voided { get; init; }
+    public bool IsVoided => Voided is not null;
+    /// <summary>What the user said became of the item ("" = worked out from the label).</summary>
+    public string ItemOutcome { get; init; } = "";
+    /// <summary>The items, marked when the order was cancelled or refunded, for the list.</summary>
+    public string ItemsText => Voided is null ? Items : (Voided.Cancelled ? "Cancelled: " : "Refunded: ") + Items;
+
     /// <summary>The statement has an Offsite Ads line for this order (a fee, even one Etsy later credited back).</summary>
     public bool HasOffsiteAdsLine { get; set; }
 
@@ -237,8 +252,22 @@ public sealed class OrderProfit
     public decimal Profit => Gross + TaxLines + Refunds + EtsyFees + Label + ExtraShipping + Costs + Packaging;
     /// <summary>Profit for display: blank until the order's money is on a loaded statement.</summary>
     public decimal? ProfitIfKnown => OnStatement ? Profit : null;
-    public string Status => IsOther ? $"Sold outside Etsy: {Channel}" + (Unmapped ? " (missing cost mapping)" : "")
+    public string Status => Voided is not null ? VoidedStatus : IsOther ? $"Sold outside Etsy: {Channel}" + (Unmapped ? " (missing cost mapping)" : "")
         : !OnStatement ? "Not on statement yet" : Unmapped ? "Missing cost mapping" : LabelShared ? "Label cost is an even share (not matched one to one)" : "";
+
+    private string VoidedStatus
+    {
+        get
+        {
+            var what = Voided!.Cancelled ? "Cancelled" : "Fully refunded";
+            if (!OnStatement) return what + ", not on statement yet";
+            what += Voided.ItemLost ? ": the item is gone, so making it counts as a loss"
+                : Voided.WentOut ? ": you have the item, so making it isn't counted"
+                : ": no label was paid for, so making it isn't counted";
+            if (LabelShared) what += ". Its label is a best guess: check it";
+            return what + (Unmapped ? " (missing cost mapping)" : "");
+        }
+    }
 }
 
 public static class OrderReport
@@ -248,14 +277,18 @@ public static class OrderReport
         var lines = data.Statement.Where(s => s.OrderId is not null).ToLookup(s => s.OrderId!);
         var items = data.Items.ToLookup(i => i.OrderId);
         var labels = AllocateLabels(data);
+        var voids = VoidedOrders.Find(data, labels);
         var result = new List<OrderProfit>();
 
         foreach (var o in data.Orders.OrderByDescending(o => o.SaleDate))
         {
             var its = items[o.OrderId].ToList();
             var units = its.Sum(i => i.Quantity);
+            var voided = voids.GetValueOrDefault(o.OrderId);
             var p = new OrderProfit
             {
+                Voided = voided,
+                ItemOutcome = o.ItemOutcome,
                 OrderId = o.OrderId,
                 SaleDate = o.SaleDate,
                 DateShipped = o.DateShipped,
@@ -293,13 +326,14 @@ public static class OrderReport
                 p.ProcessingFees = -o.CardProcessingFees;
                 p.Channel = o.OrderType.Length > 0 ? o.OrderType : "Outside Etsy";
             }
-            else
+            else if (!o.IsCancelled)   // Etsy gives the listing fee back on a cancelled order
                 p.ListingFees = -Money.RoundFee(data.FeesAt(o.SaleDate).ListingFee * units);
             if (labels.TryGetValue(o.OrderId, out var lab)) { p.Label = lab.Amount; p.LabelShared = lab.Shared; }
 
             var settings = data.Costs.SettingsAt(o.SaleDate);
-            p.Packaging = -(settings.PackagingPerOrder + its.Sum(i => data.Costs.PackagingPerUnit(i.ListingId, o.SaleDate) * i.Quantity));
-            foreach (var i in its)
+            if (voided is null or { PackagingUsed: true })
+                p.Packaging = -(settings.PackagingPerOrder + its.Sum(i => data.Costs.PackagingPerUnit(i.ListingId, o.SaleDate) * i.Quantity));
+            foreach (var i in voided is { ItemLost: false } ? [] : its)
             {
                 var c = data.Costs.CostOf(i.ListingId, i.Variations, i.Quantity, i.SaleDate);
                 p.Costs -= c.Total;
@@ -329,6 +363,9 @@ public static class OrderReport
     /// <item>Otherwise each ship day's orders take that day's labels, then unclaimed labels
     /// bought on earlier days (a label is often bought a day or two before the package goes out).
     /// When it isn't one label for one order, the cost is shared evenly and flagged.</item>
+    /// <item>A cancelled order's label was usually paid for all the same, so it takes the label that
+    /// matches what the buyer was charged, or one the day's other orders left over.  It never takes
+    /// a label another order needs: it may not have had one.</item>
     /// <item>What nothing claims is reported as unmatched, never dropped silently.</item>
     /// </list>
     /// </summary>
@@ -387,10 +424,25 @@ public static class OrderReport
             labels.Remove(same[0]);
         }
 
+        // 2c. A cancelled order may have lost its ship date: its label is the one with the exact
+        // price, bought between the sale and the refund.
+        var refundDays = VoidedOrders.RefundDays(data);
+        bool CouldBeFor(Order o, DateOnly labelDay) =>
+            labelDay >= o.SaleDate && labelDay <= (refundDays.TryGetValue(o.OrderId, out var back) ? back : o.SaleDate.AddDays(14));
+        var cancelled = data.Orders.Where(o => o.IsCancelled).OrderBy(o => o.SaleDate).ThenBy(o => o.OrderId).ToList();
+        foreach (var o in cancelled.Where(o => Open(o) && o.Shipping != 0).ToList())
+        {
+            var same = labels.Where(l => -l.Price == o.Shipping && CouldBeFor(o, l.Day)).ToList();
+            if (same.Count != 1) continue;
+            if (cancelled.Count(x => Open(x) && x.Shipping == o.Shipping && CouldBeFor(x, same[0].Day)) != 1) continue;
+            result[o.OrderId] = (same[0].Total, false);
+            labels.Remove(same[0]);
+        }
+
         // 3. By day.  What's left of each day's labels is a pool: when only some of a day's labels
         // are taken there is no telling which, so each one taken counts as that day's average.
         var pools = labels.GroupBy(l => l.Day).ToDictionary(g => g.Key, g => new Pool { Count = g.Count(), Total = g.Sum(l => l.Total) });
-        foreach (var day in shipped.Where(Open).GroupBy(o => o.DateShipped!.Value).OrderBy(g => g.Key).ToList())
+        foreach (var day in shipped.Where(o => Open(o) && !o.IsCancelled).GroupBy(o => o.DateShipped!.Value).OrderBy(g => g.Key).ToList())
         {
             var orders = day.ToList();
             var earliestSale = orders.Min(o => o.SaleDate);
@@ -417,17 +469,25 @@ public static class OrderReport
         {
             // An order sold before the label was bought that isn't marked shipped yet (or was marked the day before).
             var waiting = data.Orders
-                .Where(o => !o.IsOther && Open(o) && (o.DateShipped is null ? o.SaleDate <= d && o.SaleDate >= d.AddDays(-14) : o.DateShipped == d.AddDays(-1)))
+                .Where(o => !o.IsOther && !o.IsCancelled && Open(o) && (o.DateShipped is null ? o.SaleDate <= d && o.SaleDate >= d.AddDays(-14) : o.DateShipped == d.AddDays(-1)))
                 .OrderBy(o => o.SaleDate).ThenBy(o => o.OrderId).ToList();
             if (waiting.Count > 0)
             {
                 var k = Math.Min(pool.Count, waiting.Count);
-                var exact = pool.Count == 1 && waiting.Count == 1;
+                var exact = pool.Count == 1 && waiting.Count == 1 && !cancelled.Any(o => Open(o) && CouldBeFor(o, d));
                 Share(waiting.Take(k).ToList(), pool.Take(k), !exact);
             }
             if (pool.Count == 0) continue;
+            var sameDay = shipped.Where(o => o.DateShipped == d && !o.IsCancelled && result.ContainsKey(o.OrderId)).ToList();
+            // A label too many: a cancelled order's, before it's another order's second box.
+            var voided = cancelled.Where(o => Open(o) && CouldBeFor(o, d)).ToList();
+            if (voided.Count > 0)
+            {
+                var k = Math.Min(pool.Count, voided.Count);
+                Share(voided.Take(k).ToList(), pool.Take(k), !(pool.Count == 1 && voided.Count == 1 && sameDay.Count == 0));
+            }
+            if (pool.Count == 0) continue;
             // More labels than orders that day: an order that went out in more than one box.
-            var sameDay = shipped.Where(o => o.DateShipped == d && result.ContainsKey(o.OrderId)).ToList();
             if (sameDay.Count > 0)
             {
                 var extra = pool.Take(pool.Count);

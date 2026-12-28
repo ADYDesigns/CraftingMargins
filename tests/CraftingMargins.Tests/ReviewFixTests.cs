@@ -192,16 +192,16 @@ public sealed class ListingFixTests : IDisposable
     }
 
     [Fact]
-    public void The_release_schema_is_1_and_a_database_from_a_test_build_is_refused_untouched()
+    public void The_schema_is_2_and_a_database_with_a_higher_number_is_refused_untouched()
     {
-        Assert.Equal(1, Database.SchemaVersion);
-        Assert.Equal(1, Database.StoredSchemaVersion(_db.FilePath));       // a new database is stamped with it
+        Assert.Equal(2, Database.SchemaVersion);
+        Assert.Equal(2, Database.StoredSchemaVersion(_db.FilePath));       // a new database is stamped with it
         // Reopening a database of the current schema is routine and changes nothing.
         _db.SaveMaterials([new Material { Name = "PLA", Prices = [new(new DateOnly(2026, 1, 1), 0.02m)] }]);
         SqliteConnection.ClearAllPools();
         Assert.Single(new Database(_db.FilePath).LoadMaterials());
 
-        // Test builds before the first release stamped 2, 3 and 4.  They are refused, and the file is left exactly as it was.
+        // Test builds before the first release went up to 4.  Those are refused, and the file is left exactly as it was.
         using (var c = _db.Open()) Database.Exec(c, null, "PRAGMA user_version = 3;");
         SqliteConnection.ClearAllPools();
         var before = File.ReadAllBytes(_db.FilePath);

@@ -4,6 +4,10 @@ What changed in each version, newest first. Versions before the first public rel
 
 ## Not released yet
 
+- **Cancelled orders are kept.** A cancelled order used to disappear, and the label you paid for could end up on other orders. It now stays on the Orders page, marked as cancelled, with what it cost you: the label, the packaging and, if the item is gone, what it cost to make. An order you refunded in full works the same way. Neither counts as a sale, so your order counts, averages and prices leave them out. Etsy doesn't say what happened to the item, so the app goes by whether a label was paid for, and you can change it on the order.
+- **Your data is updated to a new layout** the first time you open this version, after a backup is made. Older versions can't open it after that. The next Etsy sync brings back the cancelled orders earlier versions removed.
+- **Tables:** headings stop where the rows do when a table scrolls sideways.
+- **Fractions of a cent:** showing a table rounded the numbers behind it, so an export or a total could be off by a fraction of a cent. Your saved data was never affected.
 - **If Windows blocks the program:** the README and the steps in the .NET zip said the .NET version gets around Smart App Control. It doesn't always, because Smart App Control can block it too. They now say so, and explain what turning Smart App Control off means.
 - **Getting ready for the Microsoft Store:** the app can now be built as a Store package. The Store will update that copy, so it doesn't check GitHub for new versions. There's also a [privacy policy](PRIVACY.md).
 

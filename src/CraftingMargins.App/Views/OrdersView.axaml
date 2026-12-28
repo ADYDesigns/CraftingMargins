@@ -20,7 +20,7 @@
           <DataGrid AutomationProperties.Name="Orders" Grid.Row="1" ItemsSource="{Binding Orders}" SelectedItem="{Binding Selected}" IsReadOnly="True">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Sold" Binding="{Binding SaleDate, StringFormat='{}{0:MMM d, yyyy}'}" SortMemberPath="SaleDate" Width="115"/>
-              <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="*" MinWidth="240"/>
+              <DataGridTextColumn Header="Items" Binding="{Binding ItemsText}" Width="*" MinWidth="240"/>
               <DataGridTemplateColumn Header="Ad" SortMemberPath="AdAttributed" Width="72">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="core:OrderProfit">
@@ -64,6 +64,15 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <StackPanel Spacing="8" IsVisible="{Binding Selected.IsVoided, FallbackValue=False}">
+                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,4"/>
+                <TextBlock Classes="label" Margin="0" Text="What happened to the item?"/>
+                <TextBlock Classes="hint" Margin="0" TextWrapping="Wrap" Text="Etsy doesn't say. If a label was paid for and not refunded, the item is counted as gone, so what it cost to make is part of the loss. Change it here if that's not right."/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ComboBox AutomationProperties.Name="What happened to the item" ItemsSource="{Binding ItemChoices}" SelectedItem="{Binding ItemChoice}" Width="215"/>
+                  <Button Classes="primary" Content="Save" Command="{Binding SaveItemChoiceCommand}"/>
+                </StackPanel>
+              </StackPanel>
               <StackPanel Spacing="8" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,4"/>
                 <TextBlock Classes="label" Margin="0" Text="Shipping paid outside Etsy"/>

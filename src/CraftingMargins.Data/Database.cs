@@ -17,11 +17,11 @@ public sealed class Database
     /// The schema version: the layout of this database.  Shown on the About page next to the
     /// program version, and written into every database and backup file.
     ///
-    /// It is 1: the layout the first public release ships with.  Test builds before that used
-    /// 2, 3 and 4 while the layout was still changing; databases from those builds are not
-    /// read (they are refused as "newer"), and their data is imported again from Etsy.
+    /// 1: the layout the first public release shipped with (up to 0.9.9).
+    /// 2: Orders.ItemOutcome, and cancelled orders are kept instead of deleted.
+    /// (Test builds before the first release also used 2, 3 and 4; none of them was ever released.)
     ///
-    /// Schema 1 is published and people have data in it, so the layout can't simply be edited:
+    /// Published schemas have people's data in them, so the layout can't simply be edited:
     /// raise the number once in the next release that changes a table or column (however
     /// many changes that release has; a release with none keeps the number), and every
     /// change must come with a step in <see cref="CreateSchema"/> that brings each earlier
@@ -29,18 +29,24 @@ public sealed class Database
     /// database from the old schema.  People's cost rules, parts and expenses are typed in by
     /// hand and can't be re-imported.
     /// </summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
+
     private readonly string _connectionString;
     public string FilePath { get; }
     public string ShopId { get; } = Shop.Default;
 
-    public Database(string filePath)
+    public Database(string filePath) : this(filePath, upgrade: true) { }
+
+    private Database(string filePath, bool upgrade)
     {
         FilePath = filePath;
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         _connectionString = new SqliteConnectionStringBuilder { DataSource = filePath, Pooling = false }.ToString();
-        Upgrade();
+        if (upgrade) Upgrade();
     }
+
+    /// <summary>A database as it is, not brought up to date: only for backing it up before that happens.</summary>
+    internal static Database AsItIs(string filePath) => new(filePath, upgrade: false);
 
     /// <summary>
     /// Creates missing tables (and, once there are published schemas to upgrade from, brings an
@@ -52,7 +58,7 @@ public sealed class Database
         var found = StoredSchemaVersion(FilePath);
         if (found > SchemaVersion)
             throw new DatabaseTooNewException(found, SchemaVersion);
-        CreateSchema();
+        CreateSchema(found);
     }
 
     /// <summary>The schema version a database file says it is (0 = new, or no such file).</summary>
@@ -97,7 +103,7 @@ public sealed class Database
         catch { c.Dispose(); throw; }   // a damaged file: let go of it, so a backup can take its place
     }
 
-    private void CreateSchema()
+    private void CreateSchema(int found)
     {
         using var c = Open();
         Exec(c, null, """
@@ -114,6 +120,7 @@ public sealed class Database
               Status TEXT NOT NULL, CardProcessingFees TEXT NOT NULL, OrderNet TEXT NOT NULL,
               AdjustedOrderTotal TEXT, AdjustedCardProcessingFees TEXT, AdjustedNetOrderAmount TEXT,
               OrderType TEXT NOT NULL, ExtraShippingCost TEXT NOT NULL DEFAULT '0',
+              ItemOutcome TEXT NOT NULL DEFAULT '',
               PRIMARY KEY(ShopId, OrderId));
             CREATE TABLE IF NOT EXISTS OrderItems(
               ShopId TEXT NOT NULL, TransactionId TEXT NOT NULL, OrderId TEXT NOT NULL, ListingId TEXT NOT NULL,
@@ -151,10 +158,34 @@ public sealed class Database
               Id INTEGER PRIMARY KEY, ShopId TEXT NOT NULL, Date TEXT NOT NULL, Amount TEXT NOT NULL,
               Category TEXT NOT NULL, Vendor TEXT NOT NULL, Note TEXT NOT NULL);
             """);
-        // Schema 1, the published layout, is the one above.  There are no upgrade steps yet because
-        // it hasn't changed since.  The first change goes here: check the stored schema number and
-        // bring that layout up to the new one (see the note on SchemaVersion).
-        Exec(c, null, $"PRAGMA user_version = {SchemaVersion};");
+        // The layout above is the current one.  Older published ones are brought up to it here, a
+        // step for each change (see the note on SchemaVersion); a step happens completely or not at all.
+        using var tx = c.BeginTransaction();
+        if (found == 1)
+        {
+            // 1 → 2: what became of a cancelled order's item, and the orders that used to be deleted.
+            if (!Query(c, "SELECT name FROM pragma_table_info('Orders')", r => r.GetString(0)).Contains("ItemOutcome"))
+                Exec(c, tx, "ALTER TABLE Orders ADD COLUMN ItemOutcome TEXT NOT NULL DEFAULT ''");
+            WriteDated(c, tx, CancelledPending, new PendingFetch(true));
+        }
+        Exec(c, tx, $"PRAGMA user_version = {SchemaVersion};");
+        tx.Commit();
+    }
+
+    // ---------- cancelled orders an older version deleted ----------
+
+    private const string CancelledPending = "fetch-cancelled";
+    private sealed record PendingFetch(bool Pending);
+
+    /// <summary>
+    /// Versions up to 0.9.9 deleted cancelled orders.  True after updating from one of them,
+    /// until a sync has asked Etsy for those orders again.  Kept with the data, so it comes back
+    /// if a backup from such a version is restored.
+    /// </summary>
+    public bool CancelledOrdersPending
+    {
+        get => LoadDated<PendingFetch>(CancelledPending) is { Pending: true };
+        set => SaveDated(CancelledPending, new PendingFetch(value));
     }
 
     private static void InsertListing(SqliteConnection c, SqliteTransaction tx, Listing l) =>
@@ -245,7 +276,7 @@ public sealed class Database
         }, ("$s", ShopId));
     }
 
-    /// <summary>Inserts or replaces orders by Order ID.  A manually entered extra shipping cost is kept.</summary>
+    /// <summary>Inserts or replaces orders by Order ID.  What the user entered (extra shipping, what became of the item) is kept.</summary>
     public void UpsertOrders(IEnumerable<Order> orders)
     {
         using var c = Open();
@@ -272,7 +303,7 @@ public sealed class Database
         tx.Commit();
     }
 
-    /// <summary>Removes orders and their sold lines (an order cancelled after it was synced).</summary>
+    /// <summary>Removes orders and their sold lines.</summary>
     public void DeleteOrders(IEnumerable<string> orderIds)
     {
         using var c = Open();
@@ -291,6 +322,13 @@ public sealed class Database
         Exec(c, null, "UPDATE Orders SET ExtraShippingCost=$a WHERE ShopId=$s AND OrderId=$o", ("$a", M(amount)), ("$s", ShopId), ("$o", orderId));
     }
 
+    /// <summary>What became of a cancelled or refunded order's item: <see cref="Order.ItemGone"/>, <see cref="Order.ItemKept"/>, or "" to work it out.</summary>
+    public void SetItemOutcome(string orderId, string outcome)
+    {
+        using var c = Open();
+        Exec(c, null, "UPDATE Orders SET ItemOutcome=$v WHERE ShopId=$s AND OrderId=$o", ("$v", outcome), ("$s", ShopId), ("$o", orderId));
+    }
+
     public List<Order> LoadOrders()
     {
         using var c = Open();
@@ -303,7 +341,7 @@ public sealed class Database
             CardProcessingFees = Dec(r, "CardProcessingFees"), OrderNet = Dec(r, "OrderNet"),
             AdjustedOrderTotal = DecN(r, "AdjustedOrderTotal"), AdjustedCardProcessingFees = DecN(r, "AdjustedCardProcessingFees"),
             AdjustedNetOrderAmount = DecN(r, "AdjustedNetOrderAmount"), OrderType = S(r, "OrderType"),
-            ExtraShippingCost = Dec(r, "ExtraShippingCost"),
+            ExtraShippingCost = Dec(r, "ExtraShippingCost"), ItemOutcome = S(r, "ItemOutcome"),
         }, ("$s", ShopId));
     }
 

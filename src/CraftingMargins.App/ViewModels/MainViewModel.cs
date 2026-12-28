@@ -211,7 +211,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(BackupFolderText));
         OnPropertyChanged(nameof(BackupsElsewhere));
         var last = Data.CostCutoff;
-        Status = (last is null ? "No statements imported yet." : $"Statements loaded through {last:MMM d, yyyy}.  {Data.Orders.Count} orders.") +
+        Status = (last is null ? "No statements imported yet." : $"Statements loaded through {last:MMM d, yyyy}.  {Data.Orders.Count(o => !o.IsCancelled)} orders.") +
             (Services.Settings.LastApiSync is DateTime synced ? $"  Last synced with Etsy {synced:MMM d, h:mm tt}." : "");
         Status += UnsavedNote();
     }

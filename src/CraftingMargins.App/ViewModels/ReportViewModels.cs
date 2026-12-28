@@ -284,6 +284,7 @@ public sealed partial class OrdersViewModel : ObservableObject
     partial void OnSelectedChanged(OrderProfit? value)
     {
         ExtraShipping = value is null ? "" : (-value.ExtraShipping).ToString("0.00");
+        ItemChoice = value?.ItemOutcome switch { Order.ItemGone => ItemIsGone, Order.ItemKept => ItemIsBack, _ => ItemFromLabel };
         SelectedLines.Clear();
         if (value is null) { SelectedTitle = "Pick an order"; SelectedNote = "Click an order in the list to see where its money went."; return; }
         SelectedTitle = $"Order {value.OrderId}";
@@ -435,9 +436,27 @@ public sealed partial class OrdersViewModel : ObservableObject
                      o.Items.Contains(Filter, StringComparison.OrdinalIgnoreCase) ||
                      o.Status.Contains(Filter, StringComparison.OrdinalIgnoreCase)))
             Orders.Add(o);
-        var shown = Orders.Where(o => o.OnStatement).ToList();
-        Summary = shown.Count == 0 ? $"{Orders.Count} orders" :
-            $"{Orders.Count} orders · {shown.Count(o => o.AdAttributed)} from Offsite Ads · average profit {Money.Format(shown.Average(o => o.Profit))} · lowest {Money.Format(shown.Min(o => o.Profit))}";
+        // Cancelled and fully refunded orders are listed but aren't sales: they stay out of the counts and averages.
+        var sales = Orders.Where(o => !o.IsVoided).ToList();
+        var voided = Orders.Where(o => o.IsVoided).ToList();
+        var lost = -voided.Sum(o => o.ProfitIfKnown ?? 0);
+        var note = voided.Count == 0 ? "" : $" · {voided.Count} cancelled or refunded" + (lost > 0 ? $", which cost {Money.Format(lost)}" : "");
+        var shown = sales.Where(o => o.OnStatement).ToList();
+        Summary = (shown.Count == 0 ? $"{sales.Count} orders" :
+            $"{sales.Count} orders · {shown.Count(o => o.AdAttributed)} from Offsite Ads · average profit {Money.Format(shown.Average(o => o.Profit))} · lowest {Money.Format(shown.Min(o => o.Profit))}") + note;
+    }
+
+    // ----- What became of a cancelled or refunded order's item -----
+    private const string ItemFromLabel = "Work it out from the label", ItemIsGone = "The item is gone", ItemIsBack = "I have the item";
+    public string[] ItemChoices { get; } = [ItemFromLabel, ItemIsGone, ItemIsBack];
+    [ObservableProperty] private string? _itemChoice = ItemFromLabel;
+
+    [RelayCommand]
+    private async Task SaveItemChoice()
+    {
+        if (Selected is not { IsVoided: true } order) return;
+        main.Services.Db.SetItemOutcome(order.OrderId, ItemChoice switch { ItemIsGone => Order.ItemGone, ItemIsBack => Order.ItemKept, _ => "" });
+        await main.RefreshAsync($"Saved what happened to the item on order {order.OrderId}.");
     }
 
     /// <summary>Saves a shipping cost not on the Etsy statement (e.g. a label bought elsewhere).</summary>
@@ -509,7 +528,9 @@ public sealed partial class AttentionViewModel(MainViewModel main) : ObservableO
         // Sales with no cost: no rule matches, or a rule matches but adds up to $0 (no parts, no fixed cost).
         Unmapped.Clear();
         var other = data.OtherOrderIds();
-        var cutoffItems = data.Items.Where(i => data.CostCutoff is null || i.SaleDate <= data.CostCutoff || other.Contains(i.OrderId));
+        var voids = VoidedOrders.Find(data);   // a cancelled order whose item isn't counted needs no cost rule
+        var cutoffItems = data.Items.Where(i => (data.CostCutoff is null || i.SaleDate <= data.CostCutoff || other.Contains(i.OrderId))
+            && voids.GetValueOrDefault(i.OrderId) is not { ItemLost: false });
         var noCost = cutoffItems
             .Select(i => (Item: i, Cost: data.Costs.CostOf(i.ListingId, i.Variations, i.Quantity, i.SaleDate)))
             .Where(x => data.Costs.NeedsCost(x.Item.ListingId, x.Cost))

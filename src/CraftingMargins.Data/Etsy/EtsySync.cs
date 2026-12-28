@@ -8,7 +8,7 @@ namespace CraftingMargins.Data.Etsy;
 public sealed record SyncResult(int Orders, int Cancelled, int Items, int Listings, int LedgerEntries, List<string> ApiMonths, int Calls)
 {
     public string Summary =>
-        $"{Orders} order(s) updated" + (Cancelled > 0 ? $", {Cancelled} cancelled order(s) removed" : "") +
+        $"{Orders} order(s) updated" + (Cancelled > 0 ? $", {Cancelled} newly cancelled" : "") +
         $", {Listings} listing(s), {LedgerEntries} ledger entr{(LedgerEntries == 1 ? "y" : "ies")}" +
         (ApiMonths.Count > 0 ? $"; months filled from the API: {string.Join(", ", ApiMonths)}" : "") +
         $" ({Calls} API calls)";
@@ -92,14 +92,27 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
         var existingItems = db.LoadItems().ToDictionary(i => i.TransactionId);
         var orders = new List<Order>();
         var items = new List<OrderItem>();
-        var cancelled = new List<string>();
+        var unpaid = new List<string>();
+
+        // Older versions deleted cancelled orders, and Etsy won't mention them again unless they
+        // change, so once after updating, every order is listed and the cancelled ones picked out.
+        var fetchCancelled = db.CancelledOrdersPending;
+        if (fetchCancelled && settings.ReceiptsModifiedSince > 0)
+        {
+            var from = existing.Values.Where(o => !o.IsOther).Select(o => o.SaleDate).Append(SyncFrom).Min();
+            var all = await client.GetAllAsync<EtsyReceipt>($"shops/{shop}/receipts",
+                [new("min_created", Epoch(from).ToString(CultureInfo.InvariantCulture))], progress, "Cancelled orders", ct);
+            var have = receipts.Select(r => r.ReceiptId).ToHashSet();
+            receipts = [.. receipts, .. all.Where(r => EtsyMapper.IsCancelled(r) && !have.Contains(r.ReceiptId))];
+        }
 
         // Oldest change first, saved every 50 orders with the watermark moved up to match.  The
         // first sync asks Etsy for each shipped order's payment one at a time, so if it's cut off
         // (the daily request limit, a dropped connection) what was fetched is kept and the next
         // sync carries on from there instead of starting again.
         receipts = [.. receipts.OrderBy(r => r.UpdatedTimestamp)];
-        int savedOrders = 0, savedItems = 0, removedOrders = 0;
+        int savedOrders = 0, savedItems = 0, newlyCancelled = 0;
+        var keepLines = new HashSet<string>();   // cancelled orders Etsy no longer lists the lines of
         var itemsByOrder = existingItems.Values.ToLookup(i => i.OrderId);
         void Save(long watermark)
         {
@@ -108,15 +121,14 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
             // The API gives every line of an order, so a stored line that isn't among them was
             // taken off the order: remove it, or it would go on counting cost and units.
             var current = items.Select(i => i.TransactionId).ToHashSet();
-            db.DeleteItems([.. orders.SelectMany(o => itemsByOrder[o.OrderId]).Select(i => i.TransactionId).Where(id => !current.Contains(id))]);
+            db.DeleteItems([.. orders.Where(o => !keepLines.Contains(o.OrderId)).SelectMany(o => itemsByOrder[o.OrderId]).Select(i => i.TransactionId).Where(id => !current.Contains(id))]);
             savedOrders += orders.Count;
             savedItems += items.Count;
             orders.Clear();
             items.Clear();
-            // Before the watermark moves past them: a sync cut off later would never hear of these cancellations again.
-            db.DeleteOrders(cancelled);
-            removedOrders += cancelled.Count;
-            cancelled.Clear();
+            // Before the watermark moves past them: a sync cut off later would never hear of these again.
+            db.DeleteOrders(unpaid);
+            unpaid.Clear();
             if (watermark > 0) settings.ReceiptsModifiedSince = Math.Max(settings.ReceiptsModifiedSince, watermark);
         }
 
@@ -131,9 +143,10 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
                 throw new EtsyApiException($"Etsy's daily request limit is nearly used up. {savedOrders} order(s) were saved; sync again tomorrow to fetch the rest.");
             }
             var id = r.ReceiptId.ToString(CultureInfo.InvariantCulture);
-            if (!EtsyMapper.IsCountable(r))
+            var isCancelled = EtsyMapper.IsCancelled(r);
+            if (!isCancelled && !r.IsPaid)
             {
-                if (existing.ContainsKey(id)) cancelled.Add(id);
+                if (existing.ContainsKey(id)) unpaid.Add(id);
                 continue;
             }
             progress?.Report($"Card fees: order {++n} of {receipts.Count}");
@@ -142,10 +155,24 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
             // (shipping changes the order, so it is fetched again).
             List<EtsyPayment> payments;
             try { payments = (await client.GetAsync<EtsyPage<EtsyPayment>>($"shops/{shop}/receipts/{r.ReceiptId}/payments", ct: ct)).Results; }
-            catch (EtsyApiException ex) when (!r.IsShipped && ex.Status == System.Net.HttpStatusCode.NotFound) { payments = []; }   // no payment record yet
+            catch (EtsyApiException ex) when ((!r.IsShipped || isCancelled) && ex.Status == System.Net.HttpStatusCode.NotFound) { payments = []; }   // no payment record yet
+            // Cancelled before any money came in: it was never a sale, and nothing was spent on it.
+            if (isCancelled && !r.IsPaid && payments.Count == 0 && !existing.ContainsKey(id)) continue;
             var o = EtsyMapper.ToOrder(r, payments, _tz);
+            if (isCancelled && existing.GetValueOrDefault(id) is not { IsCancelled: true }) newlyCancelled++;
+            if (isCancelled && r.Transactions.Count == 0) keepLines.Add(id);
             if (existing.TryGetValue(id, out var old))
             {
+                if (isCancelled)
+                {
+                    // Etsy may blank these on a cancelled order; what was sold and sent doesn't change.
+                    o.DateShipped ??= old.DateShipped;
+                    if (o.Shipping == 0) o.Shipping = old.Shipping;
+                    if (o.SalesTax == 0) o.SalesTax = old.SalesTax;
+                    if (o.NumberOfItems == 0) o.NumberOfItems = old.NumberOfItems;
+                    if (o.OrderValue == 0) (o.OrderValue, o.DiscountAmount) = (old.OrderValue, old.DiscountAmount);
+                    if (o.OrderTotal == 0) (o.OrderTotal, o.OrderNet) = (old.OrderTotal, old.OrderNet);
+                }
                 // Fields the API doesn't have: keep what a CSV import put there.
                 o.ShippingDiscount = old.ShippingDiscount;
                 if (o.OrderType.Length == 0) o.OrderType = old.OrderType;
@@ -172,7 +199,8 @@ public sealed class EtsySync(EtsyClient client, Database db, AppSettings setting
             }
         }
         Save(receipts.Count > 0 ? receipts.Max(r => r.UpdatedTimestamp) : 0);
-        return (savedOrders, removedOrders, savedItems);
+        if (fetchCancelled) db.CancelledOrdersPending = false;   // only once it's all saved
+        return (savedOrders, newlyCancelled, savedItems);
     }
 
     private async Task<int> SyncListingsAsync(long shop, IProgress<string>? progress, CancellationToken ct)

@@ -13,9 +13,11 @@ public static class EtsyMapper
 
     private static decimal V(EtsyMoney? m) => m?.Value ?? 0m;
 
-    /// <summary>Cancelled and unpaid receipts aren't in Etsy's order export either, so they are left out.</summary>
-    public static bool IsCountable(EtsyReceipt r) =>
-        r.IsPaid && !string.Equals(r.Status, "canceled", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Cancelled on Etsy.  Etsy's order export leaves these out, but they are kept here: the
+    /// label, packaging and item may still have cost money.
+    /// </summary>
+    public static bool IsCancelled(EtsyReceipt r) => string.Equals(r.Status, "canceled", StringComparison.OrdinalIgnoreCase);
 
     public static Order ToOrder(EtsyReceipt r, IReadOnlyList<EtsyPayment> payments, TimeZoneInfo tz)
     {

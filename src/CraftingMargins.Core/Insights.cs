@@ -53,7 +53,7 @@ public static class ProductReport
         var rows = new Dictionary<string, ProductSales>();
         var options = new Dictionary<string, Dictionary<string, int>>();
 
-        foreach (var o in orders.Where(o => period.Contains(o.SaleDate)))
+        foreach (var o in orders.Where(o => !o.IsVoided && period.Contains(o.SaleDate)))
         {
             var its = items[o.OrderId].ToList();
             if (its.Count == 0) continue;
@@ -139,7 +139,7 @@ public static class AdReport
         var months = new SortedDictionary<string, AdRow>();
         AdRow M(string key) => months.TryGetValue(key, out var m) ? m : months[key] = new AdRow { Label = key };
 
-        foreach (var o in orders.Where(o => o.OnStatement && !o.IsOther && period.Contains(o.SaleDate)))
+        foreach (var o in orders.Where(o => o.OnStatement && !o.IsOther && !o.IsVoided && period.Contains(o.SaleDate)))
         {
             var m = M(o.SaleDate.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture));
             if (o.AdAttributed) { m.AdOrders++; m.AdProfit += o.Profit; }
@@ -196,12 +196,17 @@ public static class ShippingReport
         var months = new SortedDictionary<string, ShippingRow>();
         ShippingRow M(string key) => months.TryGetValue(key, out var m) ? m : months[key] = new ShippingRow { Label = key };
 
+        var voids = VoidedOrders.Find(data);
         foreach (var o in data.Orders.Where(o => period.Contains(o.SaleDate)))
         {
+            // A cancelled or refunded order's buyer got the shipping back, so only what was paid to send it counts.
+            var isVoid = voids.ContainsKey(o.OrderId);
+            if (isVoid && o.ExtraShippingCost == 0) continue;
             var m = M(o.SaleDate.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture));
+            m.ExtraShipping -= o.ExtraShippingCost;
+            if (isVoid) continue;
             m.Orders++;
             m.Charged += o.Shipping;
-            m.ExtraShipping -= o.ExtraShippingCost;
         }
         foreach (var s in data.Statement.Where(s => period.Contains(s.Date) && data.Categorizer.Categorize(s) == Category.ShippingLabels))
         {
@@ -222,7 +227,7 @@ public static class ShippingReport
 
     /// <summary>Orders whose matched label cost more than the buyer paid for shipping.</summary>
     public static List<OrderProfit> LostOnShipping(IEnumerable<OrderProfit> orders, Period period) =>
-        [.. orders.Where(o => period.Contains(o.SaleDate) && o.Label != 0 && o.ShippingCharged + o.Label + o.ExtraShipping < 0)
+        [.. orders.Where(o => !o.IsVoided && period.Contains(o.SaleDate) && o.Label != 0 && o.ShippingCharged + o.Label + o.ExtraShipping < 0)
                   .OrderBy(o => o.ShippingCharged + o.Label + o.ExtraShipping)];
 }
 
@@ -233,7 +238,7 @@ public static class DiscountReport
     public static bool IsDiscounted(OrderProfit o) => o.Discount != 0 || o.ShippingDiscount != 0 || o.Coupon.Length > 0;
 
     public static List<OrderProfit> Build(IEnumerable<OrderProfit> orders, Period period) =>
-        [.. orders.Where(o => period.Contains(o.SaleDate) && IsDiscounted(o))];
+        [.. orders.Where(o => !o.IsVoided && period.Contains(o.SaleDate) && IsDiscounted(o))];
 }
 
 // ---------------------------------------------------------------- year over year
@@ -423,7 +428,9 @@ public static class PricingCheck
         var active = listings.Where(IsForSale).ToList();
         var activeIds = new HashSet<string>();
         var listingById = new Dictionary<string, Listing>();
-        var soldIds = data.Items.Select(i => i.ListingId).ToHashSet();
+        // A cancelled or refunded order isn't a sale, so no price comes from it.
+        var voids = VoidedOrders.Find(data);
+        var soldIds = data.Items.Where(i => !voids.ContainsKey(i.OrderId)).Select(i => i.ListingId).ToHashSet();
 
         foreach (var (id, l) in ListingsById(data, active))
         {
@@ -442,7 +449,7 @@ public static class PricingCheck
         var fromApi = rows.Select(r => r.ListingId).ToHashSet();
         var other = data.OtherOrderIds();   // prices at a craft fair aren't Etsy prices
         var sold = data.Items
-            .Where(i => !other.Contains(i.OrderId) && !fromApi.Contains(i.ListingId) && (active.Count == 0 || activeIds.Contains(i.ListingId)))
+            .Where(i => !other.Contains(i.OrderId) && !voids.ContainsKey(i.OrderId) && !fromApi.Contains(i.ListingId) && (active.Count == 0 || activeIds.Contains(i.ListingId)))
             .GroupBy(i => (i.ListingId, Vars: Variations.Format(data.Costs.ApplyAliases(i.ListingId, Variations.Parse(i.Variations)))));
         // Titles change over time; use the newest one for every option of a listing.
         var newestName = data.Items.GroupBy(i => i.ListingId).ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.SaleDate).First().ItemName);
@@ -645,7 +652,7 @@ public static class PricingCheck
         var items = data.Items.ToLookup(i => i.OrderId);
         var byId = orders.ToDictionary(o => o.OrderId);
         var result = new Dictionary<string, (decimal, decimal?, string)>();
-        var singles = data.Orders.Where(o => !o.IsOther)
+        var singles = data.Orders.Where(o => !o.IsOther && !o.IsCancelled && byId.GetValueOrDefault(o.OrderId) is not { IsVoided: true })
             .Select(o => (Order: o, Items: items[o.OrderId].ToList()))
             .Where(x => x.Items.Count == 1 && x.Items[0].Quantity == 1)
             .GroupBy(x => x.Items[0].ListingId);

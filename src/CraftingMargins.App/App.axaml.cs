@@ -34,6 +34,12 @@ public partial class App : Application
                 Avalonia.Controls.Grid.SetColumnSpan(headings, 1);
                 headings.ClipToBounds = true;
             }
+            // A table's columns write their text back by default, which rounds the numbers behind it
+            // to what is shown.  One that only shows things must only read them.
+            if (grid.IsReadOnly)
+                foreach (var column in grid.Columns.OfType<Avalonia.Controls.DataGridBoundColumn>())
+                    if (column.Binding is Avalonia.Data.CompiledBinding compiled) compiled.Mode = Avalonia.Data.BindingMode.OneWay;
+                    else if (column.Binding is Avalonia.Data.ReflectionBinding reflection) reflection.Mode = Avalonia.Data.BindingMode.OneWay;
             // A column of numbers has its heading on the right too, above the numbers.
             foreach (var column in grid.Columns)
                 if (column.HeaderTemplate is null && column.CellStyleClasses.Contains("num"))

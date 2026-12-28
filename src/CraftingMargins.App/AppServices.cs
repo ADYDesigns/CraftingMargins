@@ -41,8 +41,9 @@ public sealed class AppServices
         IsDemo = isDemo;
         Directory.CreateDirectory(paths.DataFolder);
         if (!isDemo) Log.Init(paths);   // the demo keeps logging to the real log folder
-        Db = new Database(paths.DatabaseFile);
         Settings = AppSettings.Load(paths);
+        Backups.MakeBackupBeforeUpdate(paths.DatabaseFile, BackupFolder, paths);
+        Db = new Database(paths.DatabaseFile);
         Secrets = isDemo ? new MemorySecretStore()
             : OperatingSystem.IsWindows() ? new DpapiSecretStore(paths.SecretsFolder)
             : OperatingSystem.IsMacOS() ? new MacKeychainSecretStore(Path.GetFullPath(paths.DataFolder))

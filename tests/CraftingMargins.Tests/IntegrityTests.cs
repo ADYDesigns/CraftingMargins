@@ -200,7 +200,7 @@ public sealed class IntegrityTests : IDisposable
         $$"""{"receipt_id":{{id}},"status":"{{status}}","is_paid":true,"created_timestamp":{{updated}},"updated_timestamp":{{updated}},"grandtotal":{"amount":1000,"divisor":100},"transactions":[]}""";
 
     [Fact]
-    public async Task An_order_cancelled_on_Etsy_is_removed_even_if_the_sync_is_cut_off_later()
+    public async Task An_order_cancelled_on_Etsy_is_marked_even_if_the_sync_is_cut_off_later()
     {
         var start = new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
         const int day = 86400;
@@ -222,7 +222,7 @@ public sealed class IntegrityTests : IDisposable
         await Assert.ThrowsAsync<HttpRequestException>(() => new EtsySync(client, _db, settings, TimeZoneInfo.Utc).SyncAsync());
 
         Assert.True(settings.ReceiptsModifiedSince > start + day);      // the next sync won't ask for order 1 again
-        Assert.DoesNotContain(_db.LoadOrders(), o => o.OrderId == "1");
+        Assert.True(_db.LoadOrders().Single(o => o.OrderId == "1").IsCancelled);
     }
 
     [Fact]

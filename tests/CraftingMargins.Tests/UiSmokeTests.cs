@@ -238,6 +238,76 @@ public sealed class UiSmokeTests : IDisposable
     }, CancellationToken.None);
 
     [Fact]
+    public Task A_cancelled_order_shows_what_it_cost_and_takes_an_answer_about_the_item() => Ui(async () =>
+    {
+        var (window, vm) = OpenDemo();
+        var db = vm.Services.Db;
+        // A demo order with a label of its own is cancelled: every line of it on the statement is given back.
+        var before = vm.Orders.Orders.First(o => o is { OnStatement: true, Label: < 0, LabelShared: false, IsOther: false, IsVoided: false, Refunds: 0, Costs: < 0 });
+        var order = db.LoadOrders().Single(o => o.OrderId == before.OrderId);
+        order.Status = "Canceled";
+        db.UpsertOrders([order]);
+        var month = before.SaleDate.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+        var lines = db.LoadStatement().Where(l => l.Month == month).ToList();
+        var back = lines.Where(l => l.OrderId == order.OrderId).Select(l => new StatementLine
+        {
+            Date = l.Date, Type = l.Type == "Sale" ? "Refund" : l.Type, Title = l.Type == "Sale" ? $"Refund for Order #{order.OrderId}" : "Credit for " + l.Title,
+            Info = l.Info, Amount = -l.Amount, FeesAndTaxes = -l.FeesAndTaxes, Net = -l.Net, OrderId = l.OrderId, SourceFile = l.SourceFile,
+        }).ToList();
+        db.ReplaceStatementMonths([month], [.. lines, .. back]);
+        await vm.RefreshAsync();
+
+        vm.SelectedTab = MainViewModel.TabOrders;
+        vm.Orders.Selected = vm.Orders.Orders.First(o => !o.IsVoided);
+        Settle();
+        ComboBox Choice() => window.GetVisualDescendants().OfType<ComboBox>().Single(c => Avalonia.Automation.AutomationProperties.GetName(c) == "What happened to the item");
+        Assert.False(Choice().IsEffectivelyVisible);                       // an ordinary order isn't asked about
+
+        vm.Orders.Filter = "Cancelled";
+        vm.Orders.Selected = Assert.Single(vm.Orders.Orders);
+        Settle();
+        var shown = vm.Orders.Selected!;
+        Assert.True(Choice().IsEffectivelyVisible);
+        Assert.Equal("Work it out from the label", Choice().SelectedItem);
+        Assert.Equal((before.Label + before.Costs + before.Packaging, before.Label, before.Costs), (shown.Profit, shown.Label, shown.Costs));
+        Assert.Contains("0 orders · 1 cancelled or refunded, which cost", vm.Orders.Summary);
+        Shot(window, "02c Cancelled order");
+
+        Choice().SelectedItem = "I have the item";
+        await vm.Orders.SaveItemChoiceCommand.ExecuteAsync(null);
+        Settle();
+        Assert.Equal((0m, Order.ItemKept), (vm.Orders.Selected!.Costs, vm.Orders.Selected.ItemOutcome));
+        Assert.Equal("I have the item", Choice().SelectedItem);            // and it's still chosen after the reload
+        window.Close();
+    }, CancellationToken.None);
+
+    /// <summary>A table that only shows numbers must not write its rounded text back over the exact ones.</summary>
+    [Fact]
+    public Task Showing_a_table_never_changes_the_numbers_in_it() => Session.Dispatch(() =>
+    {
+        var (window, vm) = OpenDemo();
+        var r = vm.Reports;
+        (string Name, System.Collections.IEnumerable Rows)[] tables =
+        [
+            ("Orders", vm.Orders.Orders), ("Monthly P&L", vm.Pnl.Rows), ("Products", r.Products), ("Ads", r.AdRows), ("Shipping", r.ShippingRows),
+            ("Lost on shipping", r.LostOnShipping), ("Discounts", r.Discounted), ("Years", r.YearRows), ("Pricing", vm.Pricing.Rows),
+        ];
+        static List<string> Numbers(System.Collections.IEnumerable rows) => [.. rows.Cast<object>().Select(row => string.Join(" ", row.GetType().GetProperties()
+            .Where(p => p.PropertyType == typeof(decimal) || p.PropertyType == typeof(decimal?)).Select(p => $"{p.Name}={p.GetValue(row)}")))];
+        var before = tables.Select(t => Numbers(t.Rows)).ToList();
+        for (int tab = MainViewModel.TabHome; tab <= MainViewModel.TabProducts; tab++)
+        {
+            vm.SelectedTab = tab;
+            Settle();
+            if (tab == MainViewModel.TabReports)
+                for (int sub = 0; sub < 5; sub++) { vm.Reports.SelectedSubTab = sub; Settle(); }
+        }
+        var changed = tables.Select((t, i) => (t.Name, Bad: Numbers(t.Rows).Zip(before[i]).FirstOrDefault(x => x.First != x.Second))).Where(x => x.Bad.First is not null)
+            .Select(x => $"{x.Name}: was {x.Bad.Second}, now {x.Bad.First}").ToList();
+        Assert.True(changed.Count == 0, string.Join("\n", changed));
+        window.Close();
+    }, CancellationToken.None);
+    [Fact]
     public Task Every_table_has_its_cells_under_their_headings() => Session.Dispatch(() =>
     {
         var (window, vm) = OpenDemo();

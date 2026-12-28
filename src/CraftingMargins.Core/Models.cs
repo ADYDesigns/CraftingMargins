@@ -62,6 +62,19 @@ public sealed class Order
     /// </summary>
     public bool IsOther => Source == OtherSource;
     public const string OtherSource = "Other";
+
+    /// <summary>
+    /// Cancelled on Etsy.  Kept, because the label, packaging and item may still have cost
+    /// money; it isn't a sale (see <see cref="VoidedOrders"/>).
+    /// </summary>
+    public bool IsCancelled => !IsOther && (Status.Equals("Canceled", StringComparison.OrdinalIgnoreCase) || Status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// What the user says became of the item of a cancelled or refunded order: <see cref="ItemGone"/>,
+    /// <see cref="ItemKept"/>, or "" to work it out from the label.  Kept on re-import.
+    /// </summary>
+    public string ItemOutcome { get; set; } = "";
+    public const string ItemGone = "Gone", ItemKept = "Kept";
 }
 
 /// <summary>One sold item line (from EtsySoldOrderItems).</summary>
